@@ -78,6 +78,8 @@ const outputSchemas = {
   ['planType', 'currentCredits', 'allowedNumBatches', 'allowedNumBatchSize']),
   list_characters: object({ characters: array(object(characterFields)), nextToken: nullableString }, ['characters']),
   generate_motion: batch, get_batch: batch, list_batch_motions: motions,
+  get_media: object({ mediaID: { ...string, minLength: 1 }, mediaName: string, fileExtension: string,
+    createdAt: string, createdBy: string, mediaDownloadURL: string, thumbnailDownloadURL: string }, ['mediaID']),
   get_character: object(characterFields, ['characterID']),
   list_scenes: object({ scenes: array(scene), nextToken: string }, ['scenes']), get_scene: scene,
   set_scene_character: { type: 'object', oneOf: [scene, pendingSceneRetarget] }, apply_motion_edit: scene,

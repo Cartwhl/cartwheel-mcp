@@ -116,6 +116,7 @@ async function executeTool(name, args, { apiKey, environment = 'production', fet
     const response = await api(path, tool.method, body);
     if (name === 'get_character' && response.characterID !== args.characterID) throw new ToolInputError('The API did not return the requested character. No replacement character was accepted. Check the character ID and project access.');
     const output = projectToolOutput(name, response, [apiKey]);
+    if (name === 'get_media' && output.mediaID !== args.mediaID) throw new Error('Unexpected media identity');
     return idempotencyKey ? { ...output, idempotencyKey } : output;
   } catch (error) {
     if (name === 'list_scenes' && error instanceof ResponseTooLargeError) throw new SceneListTooLargeError(args);

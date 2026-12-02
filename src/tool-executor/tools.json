@@ -983,7 +983,7 @@
     "name": "get_media",
     "method": "GET",
     "path": "/media/{mediaID}",
-    "description": "Retrieve an accessible reference media item and its current signed download URL. Use sourceVideoMediaID from a motion to retrieve its original reference. Media registration alone does not prove that file bytes have been uploaded.",
+    "description": "Retrieve an accessible reference media item and available download links for the media and thumbnail. Use sourceVideoMediaID from a motion to retrieve its original reference. Media registration alone does not prove that file bytes have been uploaded.",
     "parameters": [
       {
         "name": "mediaID",
