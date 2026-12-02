@@ -91,14 +91,29 @@ test('exact original character mismatch signals eligibility without simulating u
   h.report(frame, 'incompatible_rig');
   const modelContext = h.messages.filter(message => message.method === 'ui/update-model-context').at(-1).params;
   assert.match(modelContext.content[0].text, /requested this exact pair.*one view_character_motion follow-up.*not to retarget/);
-  const statusMessage = JSON.parse(h.messages.find(message => message.method === 'ui/message').params.content[0].text);
-  assert.equal(statusMessage.message, 'Preview failed: incompatible rigs.');
-  assert.doesNotMatch(statusMessage.message, /retarget|consent|request/i);
   assert.equal(modelContext.structuredContent.originalCharacterMismatch, true);
-  assert.equal(statusMessage.originalCharacterMismatch, undefined);
+  assert.equal(h.messages.some(message => message.method === 'ui/message'), false);
   h.report(frame, 'incompatible_rig');
   assert.equal(h.messages.filter(message => message.method === 'ui/update-model-context').length, 2,
     'duplicate terminal status is published only once');
+});
+
+test('readiness timeout is nonterminal and late ready recovers without a user chat turn', () => {
+  const h = harness();
+  h.host({ id: 1, result: { hostCapabilities: { message: { text: true } }, hostContext: {} } });
+  h.input(undefined, 'motion-1');
+  h.result('motion-1');
+  const frame = h.frames.at(-1);
+  const timer = [...h.timers.values()].find(value => value.delay === 30000);
+  timer.callback();
+  let context = h.messages.filter(message => message.method === 'ui/update-model-context').at(-1).params;
+  assert.equal(context.structuredContent.status, 'playback_unconfirmed');
+  assert.equal(context.content[0].text, 'Playback not yet confirmed.');
+  assert.equal(h.messages.some(message => message.method === 'ui/message'), false);
+  h.ready(frame);
+  context = h.messages.filter(message => message.method === 'ui/update-model-context').at(-1).params;
+  assert.equal(context.structuredContent.status, 'ready');
+  assert.equal(h.messages.some(message => message.method === 'ui/message'), false);
 });
 
 test('no-target and previously retargeted mismatches do not signal eligibility', () => {
