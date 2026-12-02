@@ -148,6 +148,11 @@ test('Comic 4 upload preparation, capture, and retrieval preserve every actor an
     mhrIdentityJsonURLs: [null, 'https://assets.getcartwheel.com/b-identity.json'],
     cameraFbxURL: 'https://assets.getcartwheel.com/camera.fbx', sourceVideoMediaID: 'media-1',
   };
+  const reference = {
+    mediaID: 'media-1', mediaName: 'Duet', fileExtension: 'mp4', createdAt: '2025-01-15T12:00:00Z', createdBy: 'project-fixture',
+    mediaDownloadURL: 'https://cartwheel-mogen-resources.s3.amazonaws.com/source.mp4?X-Amz-Signature=fixture',
+    thumbnailDownloadURL: 'https://cartwheel-mogen-resources.s3.amazonaws.com/thumb.jpg?X-Amz-Signature=fixture',
+  };
   const client = await connect(t, async (url, options) => {
     calls.push({ url, options });
     if (url.pathname === '/media/upload') return Response.json({ mediaUploads: [{ mediaID: 'media-1', extension: 'mp4', mediaUploadURL: 'https://assets.example/upload' }] });
@@ -157,7 +162,7 @@ test('Comic 4 upload preparation, capture, and retrieval preserve every actor an
     }
     if (url.pathname === '/motions/batch-comic-1') return Response.json({ items:[outputs] });
     if (url.pathname === '/motion/motion-1') return Response.json({ motionID:'motion-1',status:'COMPLETED',bvhURL:outputs.bvhURL });
-    if (url.pathname === '/media/media-1') return Response.json({ mediaID: 'media-1', downloadURL: 'https://assets.example/source.mp4' });
+    if (url.pathname === '/media/media-1') return Response.json({ ...reference, s3Key: 'private-storage-key' });
     assert.fail(`Unexpected route ${url.pathname}`);
   });
   const media = { media: [{ name: 'Duet', extension: 'mp4', duration: 8, resolution: '1920x1080' }] };
@@ -166,7 +171,7 @@ test('Comic 4 upload preparation, capture, and retrieval preserve every actor an
   assert.equal(unpack(await client.callTool({ name: 'generate_motion_from_video', arguments: capture })).batchID, 'batch-comic-1');
   assert.deepEqual(unpack(await client.callTool({ name: 'list_batch_motions', arguments: { batchID: 'batch-comic-1',limit:10 } })).items, [outputs]);
   assert.equal(unpack(await client.callTool({ name: 'get_motion', arguments: { motionID: 'motion-1' } })).bvhURL, outputs.bvhURL);
-  assert.equal(unpack(await client.callTool({ name: 'get_media', arguments: { mediaID: 'media-1' } })).mediaID, 'media-1');
+  assert.deepEqual(unpack(await client.callTool({ name: 'get_media', arguments: { mediaID: 'media-1' } })), reference);
   assert.equal(calls.filter(c => c.url.pathname === '/motion/fromVideo').length, 1);
   assert.ok(calls.every(c => c.url.origin === 'https://external-mogen.api.getcartwheel.com'));
 });

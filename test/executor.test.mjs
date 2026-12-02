@@ -147,6 +147,16 @@ test('public API response fields survive typed projection while nested metadata 
   ] }, ['SECRET']), /Credential reflection/);
 });
 
+test('get_media rejects malformed downloads and an unexpected media identity', async () => {
+  const mediaID = 'media-1';
+  const read = response => executeTool('get_media', { mediaID }, { apiKey: 'SECRET', requestJSON: async () => response });
+  for (const [field, value] of [
+    ['mediaDownloadURL', 'http://cartwheel-mogen-resources.s3.amazonaws.com/source.mp4'],
+    ['thumbnailDownloadURL', { url: 'https://cartwheel-mogen-resources.s3.amazonaws.com/thumb.jpg' }],
+  ]) await assert.rejects(read({ mediaID, [field]: value }), /Invalid asset URL/);
+  await assert.rejects(read({ mediaID: 'other-media' }), /Unexpected media identity/);
+});
+
 test('edit history check and final request share a single backend deadline', async () => {
   const budgets = [];
   await executeTool('get_motion_edit', { sceneID: 'scene-1', referenceName: 'character', timelineIndex: 0, jobID: 'edit-1' }, {
