@@ -3,7 +3,7 @@
     "name": "get_account",
     "method": "GET",
     "path": "/account",
-    "description": "Returns the plan and available monthly plus purchased credits for the organization associated with the connected API key, not a personal balance. Credits may be fractional or negative when using overdraft. allowedNumBatches is the maximum concurrent batches for the organization across all seats; allowedNumBatchSize is the maximum motions per batch. Plan and limits are not a quote of generation cost.",
+    "description": "Returns the API key organization’s plan, credit balance and limits (not a personal balance or generation-cost quote). Credits may be fractional or negative with overdraft; allowedNumBatches is the organization-wide concurrent batch limit and allowedNumBatchSize the maximum motions per batch.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -22,7 +22,7 @@
     "name": "list_characters",
     "method": "GET",
     "path": "/characters",
-    "description": "Retrieves a list of characters available to the authenticated service account.\nIncludes presigned URLs for character assets.\nIncludes robot characters, which the web app hides from its picker: a robot has fileExtension \"mjcf\" (its extension stays \"glb\", the format served for preview). Match robots by name from this list rather than expecting the user to supply an ID, and read cartwheel://workflows/robots before exporting one.",
+    "description": "Lists characters available to the service account, with signed asset URLs. Robots hidden from the web picker have fileExtension \"mjcf\" (preview format remains \"glb\"); match by name and consult cartwheel://workflows/robots before exporting.",
     "parameters": [
       {
         "name": "limit",
@@ -70,7 +70,7 @@
     "name": "get_character",
     "method": "GET",
     "path": "/characters/{characterID}",
-    "description": "Retrieve the exact character ID, processing status, and signed assets. Poll after submit_character_upload or after finding a generated character in list_batch_characters. Wait for uploadStatus COMPLETE and usable deliverables; generatedStatus 3D_CONVERT_COMPLETE alone is not rig completion. Stop on FAILED, ADJUSTMENT_FAILED, 3D_CONVERT_FAILED, or NEEDS_VALIDATION and inspect in Cartwheel. For uploaded models, baseFbxURL/baseGlbURL are the rigged result; characterFileURL may be the original unrigged mesh. For generated characters use characterFbxURL for FBX or characterFileURL for the preview model. Estimated wait times are advisory. Returned IDs are checked to reject default-character substitution. fileExtension \"mjcf\" marks a robot character, whose exports behave differently (see cartwheel://workflows/robots).",
+    "description": "Gets this character’s status and signed assets. After upload or generation, wait for uploadStatus COMPLETE and usable deliverables; 3D_CONVERT_COMPLETE alone is not rig completion. Stop on FAILED, ADJUSTMENT_FAILED, 3D_CONVERT_FAILED or NEEDS_VALIDATION and inspect in Cartwheel. Uploaded models’ rigged outputs are baseFbxURL/baseGlbURL (characterFileURL may be the original mesh); generated FBX is characterFbxURL and its preview model is characterFileURL. Wait estimates are advisory. Returned IDs reject default-character substitution; fileExtension \"mjcf\" identifies robots (see cartwheel://workflows/robots).",
     "parameters": [
       {
         "name": "characterID",
@@ -182,7 +182,7 @@
     "name": "generate_motion",
     "method": "POST",
     "path": "/motion/fromText",
-    "description": "Generates motion animation based on text prompts. Consumes generation credits. Submit once and retain the returned batchID: acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve all pages of list_batch_motions, inspect individual successes and failures, and present the available results and requested previews. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
+    "description": "Generates text-prompt motions and consumes credits. Submit once; acceptance is not completion. Keep the returned batchID and check its status with get_batch.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -603,7 +603,7 @@
     "name": "get_motion",
     "method": "GET",
     "path": "/motion/{motionID}",
-    "description": "Retrieve primary motion status/downloads or apply one actor’s body to another accessible character. Providing characterID can start synchronous retarget processing. For multi-person Comic retargeting provide characterID and its zero-based bodyIndex. Use list_batch_motions for the complete ordered body, facial, identity and source-camera output arrays. After an uncertain processing outcome, inspect motion status; do not automatically retry retargeting.",
+    "description": "Gets motion status/downloads; characterID applies its body to that accessible character and may start synchronous retargeting. For multi-person Comic, select the actor with zero-based bodyIndex and characterID. Use list_batch_motions for complete ordered body, face, identity and camera outputs. If retarget outcome is uncertain, inspect status; do not retry automatically.",
     "parameters": [
       {
         "name": "motionID",
@@ -712,7 +712,7 @@
     "name": "search_motions",
     "method": "POST",
     "path": "/motion/search",
-    "description": "Searches the motion library with optional filtering by category, subcategory, tags, and search term.\nReturns paginated results with motion items and category aggregation information.",
+    "description": "Searches the motion library by text, category, subcategory or tags; returns paginated results and category summaries.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -785,7 +785,7 @@
     "name": "list_motions",
     "method": "GET",
     "path": "/motions",
-    "description": "Retrieves a paginated list of recent motion generations created for the\nauthenticated service account. Results are sorted by creation time,\nnewest first by default.",
+    "description": "Lists recent motion generations for the service account, newest first by default.",
     "parameters": [
       {
         "name": "limit",
@@ -837,7 +837,7 @@
     "name": "list_batch_motions",
     "method": "GET",
     "path": "/motions/{batchID}",
-    "description": "Retrieves a paginated list of motion generations for a specific batch. After get_batch reaches a terminal status, retrieve every page to inspect individual successes and failures and present the available results and requested previews. If requested outputs are still pending, continue spaced status/output checks within client execution limits; never regenerate to obtain results. Returns motion generation records with presigned URLs for BVH files and preview videos. Comic 4 items include ordered per-person body, face, identity and export arrays plus the captured camera when available. Retrieve and present every captured performer using its original index; preserve null slots and report missing or failed outputs rather than discarding actors. get_motion does not replace this complete batch listing.",
+    "description": "Lists a batch’s motion records with signed BVH and preview URLs. After get_batch is terminal, page through all results; requested outputs may still be pending, so continue spaced status/output checks within client limits and never regenerate to fetch them. Comic 4 records include ordered per-person body, face, identity and export arrays, plus camera when available. Preserve actor indices and null slots; report missing outputs. get_motion is not a substitute for this complete listing.",
     "parameters": [
       {
         "name": "batchID",
@@ -888,7 +888,7 @@
     "name": "get_batch",
     "method": "GET",
     "path": "/batch/{batchID}",
-    "description": "Retrieves batch details including status and progress. Use for motion batches and character batches created by generate_character_batch. A pending status such as IN_PROGRESS is not a completed generation request: continue checking until terminal success or failure within client execution limits. Space checks using estimatedSecondsWaitTime when available; avoid tight loops. After a terminal status, use list_batch_motions for motion batches or list_batch_characters for character batches and inspect every individual outcome. Never resubmit generation to check progress. If execution limits require stopping, explicitly report that monitoring paused, retain the batchID and explain how to resume checking it; do not imply background monitoring.",
+    "description": "Gets status/progress for motion and generate_character_batch batches. Check pending batches until terminal success/failure, spacing calls by estimatedSecondsWaitTime when available; avoid tight loops and never resubmit to check progress. Then inspect all outcomes with list_batch_motions or list_batch_characters. If execution limits stop monitoring, say monitoring paused, retain batchID and explain how to resume; do not imply background monitoring.",
     "parameters": [
       {
         "name": "batchID",
@@ -920,7 +920,7 @@
     "name": "create_media_upload",
     "method": "POST",
     "path": "/media/upload",
-    "description": "Prepare signed upload URLs for video or character-reference images. This creates media slots; it does not upload bytes. The client PUTs each selected file to its returned mediaUploadURL without an API key header, then calls generate_motion_from_video or generate_character_batch (or legacy prepare_character_generation). Images: png, jpg, jpeg, webp. Videos: at most 30 seconds and smaller than 250 MB. Keep signed URLs private.",
+    "description": "Creates signed upload slots for video or reference images; it does not upload bytes. PUT each file to mediaUploadURL without an API key, then use generate_motion_from_video or generate_character_batch. Images: png/jpg/jpeg/webp; videos: ≤30 seconds and <250 MB. Keep signed URLs private.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -983,7 +983,7 @@
     "name": "get_media",
     "method": "GET",
     "path": "/media/{mediaID}",
-    "description": "Retrieve an accessible reference media item and its current signed download URL. Use sourceVideoMediaID from a motion to retrieve its original reference. Media registration alone does not prove that file bytes have been uploaded.",
+    "description": "Gets accessible reference media and its current signed download URL. Use a motion’s sourceVideoMediaID for its original video. Registration alone does not confirm bytes were uploaded.",
     "parameters": [
       {
         "name": "mediaID",
@@ -1014,7 +1014,7 @@
     "name": "generate_motion_from_video",
     "method": "POST",
     "path": "/motion/fromVideo",
-    "description": "Capture editable body, hand and optional face performance from uploaded videos using Comic 4. Supports 1–4 people per video. Requires uploaded media IDs and complete export settings. Consumes credits: submit once and retain the batchID. Acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve every page of list_batch_motions, inspect individual successes and failures, and present every captured performer's available results and requested previews using its original index. Preserve ordered exports, null slots, MHR face/body assets and camera. Use get_motion with characterID and bodyIndex for a particular actor's body retarget. Keep moveInPlace false to preserve interactions and shared world placement. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
+    "description": "Captures editable body, hands and optional face performance from uploaded video with Comic 4 (1–4 people). Requires uploaded media IDs and export settings; consumes credits. Submit once; acceptance is not completion. Keep the returned batchID and check it with get_batch.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -1141,7 +1141,7 @@
             },
             "moveInPlace": {
               "type": "boolean",
-              "description": "Whether to move the character in place",
+              "description": "Set false to preserve captured movement and shared placement.",
               "example": false
             },
             "rotationOffsets": {

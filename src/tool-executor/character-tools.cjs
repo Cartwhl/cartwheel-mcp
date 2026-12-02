@@ -8,7 +8,7 @@ const numVariations = { type: 'integer', minimum: 1, maximum: 25, description: '
 const characterDefinitions = [
   {
     name: 'generate_character_batch', method: 'POST', path: '/characters/generate/batch',
-    description: 'Submit one asynchronous batch of characters from text prompts or uploaded reference images. Each job contains prompt or mediaID, never both. For images, create_media_upload and PUT the bytes first. Returns a batchID; check get_batch, then list_batch_characters and get_character. Image preparation and rigging consume credits. Submit once, then poll rather than submitting again.',
+    description: 'Submits one asynchronous character batch from text prompts or reference images; each job uses prompt or mediaID, not both. For images, create_media_upload obtains a slot; PUT the bytes to its returned URL before submitting. Image preparation and rigging consume credits. Submit once and keep batchID for get_batch.',
     inputSchema: object({
       batchName: text('Optional batch name.', 100),
       jobs: { type: 'array', minItems: 1, maxItems: 25, items: { oneOf: [
@@ -31,7 +31,7 @@ const characterDefinitions = [
   },
   {
     name: 'list_batch_characters', method: 'GET', path: '/characters/batches/{batchID}',
-    description: 'List generated characters and individual failures for a character batch. Follow nextToken until every page has been read, then use get_character for each returned characterID and wait for uploadStatus COMPLETE before using its rigged assets.',
+    description: 'Lists generated characters and failures. Follow nextToken through all pages, then check each character with get_character and wait for uploadStatus COMPLETE before using rigged assets.',
     parameters: [
       { name: 'batchID', location: 'path' },
       { name: 'limit', location: 'query' },

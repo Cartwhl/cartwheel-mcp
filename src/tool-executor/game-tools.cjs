@@ -32,11 +32,11 @@ const gameDefinitions = [
     sceneName: string('Scene name.', 100),
     motions: array(object({ motionID: string('Accessible motion ID.'), variationNumber: integer(0, 100), outputNumber: integer(0, 3), title: string('Optional motion title.') }, ['motionID']), 1, 32),
   }, ['sceneName', 'motions'], [], 'The scene may have been created. Check list_scenes before submitting again.'),
-  api('loop_motion', 'POST', '/motion/loop', 'Trim and make an existing motion loop. This runs model processing and creates a new motion; submit once. Returns motionID and a BVH URL when complete. It is separate from the loop option on new generation. Does not guarantee beat alignment.', {
+  api('loop_motion', 'POST', '/motion/loop', 'Trims and loops an existing motion, creating a new motion (not the generation loop option). Submit once; returns motionID and BVH URL when complete. Beat alignment is not guaranteed.', {
     motionID: string('Completed motion ID.'), trimStart: number(0, 100000), trimEnd: number(0, 100000), trimMode,
     moveInPlace: { type: 'boolean', description: 'Set false when measuring original travel speed and stride distance.' }, ...sampling,
   }, ['motionID'], [], 'Loop processing may have completed. Check list_motions for its result before resubmitting.'),
-  api('stitch_motions', 'POST', '/motion/stitch', 'Trim and blend two completed motions in the supplied order. Creates a new motion and returns its motionID/BVH. Submit once; review the transition and contacts before gameplay use.', {
+  api('stitch_motions', 'POST', '/motion/stitch', 'Trims and blends two completed motions in order, creating a new motion. Submit once; returns motionID and BVH. Review its transition and contacts before gameplay.', {
     motionIDs: array(string('Completed motion ID.'), 2, 2),
     motion1TrimStart: number(0, 100000), motion1TrimEnd: number(0, 100000), motion2TrimStart: number(0, 100000), motion2TrimEnd: number(0, 100000),
     blendSettings: object({ trimMode, ...sampling }),
