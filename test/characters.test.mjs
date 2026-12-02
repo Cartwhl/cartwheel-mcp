@@ -98,23 +98,29 @@ test('image-reference batch uploads bytes first and sends DIRECT and INSPIRATION
 });
 
 test('a mixed batch exposes partial character failures and paginated results', async t => {
+  const completed = { characterID: 'char-generation-one', uploadStatus: 'COMPLETE', generatedStatus: '3D_CONVERT_COMPLETE',
+    characterName: 'Robot', createdBy: 'fixture-creator', fileExtension: 'glb',
+    characterFileURL: assetURL('preview.glb'), referenceImageURL: assetURL('reference.webp') };
+  const failure = { characterID: 'char-generation-two', uploadStatus: 'FAILED', errorMessage: 'Unable to generate image.' };
   const client = await connect(t, async (url, options) => {
     if (url.pathname === '/characters/generate/batch') {
       assert.deepEqual(JSON.parse(options.body).jobs, [{ prompt: 'A robot' }, { mediaID: 'media-reference' }]);
       return Response.json({ batchID: 'batch-character-mixed' }, { status: 202 });
     }
     assert.equal(url.pathname, '/characters/batches/batch-character-mixed');
-    if (!url.searchParams.has('nextToken')) return Response.json({ items: [{ characterID: 'char-generation-one', uploadStatus: 'COMPLETE' }], nextToken: 'next-page' });
+    if (!url.searchParams.has('nextToken')) return Response.json({
+      items: [{ ...completed, originalFileURL: assetURL('unprojected.glb') }],
+      nextToken: 'next-page', internalURL: assetURL('private.json'),
+    });
     assert.equal(url.searchParams.get('nextToken'), 'next-page');
     assert.equal(url.searchParams.get('limit'), '1');
-    return Response.json({ items: [{ characterID: 'char-generation-two', uploadStatus: 'FAILED', errorMessage: 'Unable to generate image.' }] });
+    return Response.json({ items: [failure] });
   });
   const { batchID } = unpack(await client.callTool({ name: 'generate_character_batch', arguments: { jobs: [{ prompt: 'A robot' }, { mediaID: 'media-reference' }] } }));
   const first = unpack(await client.callTool({ name: 'list_batch_characters', arguments: { batchID, limit: 1 } }));
   const second = unpack(await client.callTool({ name: 'list_batch_characters', arguments: { batchID, limit: 1, nextToken: first.nextToken } }));
-  assert.equal(first.items[0].uploadStatus, 'COMPLETE');
-  assert.equal(second.items[0].uploadStatus, 'FAILED');
-  assert.equal(second.items[0].errorMessage, 'Unable to generate image.');
+  assert.deepEqual(first, { items: [completed], nextToken: 'next-page' });
+  assert.deepEqual(second, { items: [failure] });
 });
 
 test('legacy prepare and submit tools remain discoverable and use their original routes', async t => {
