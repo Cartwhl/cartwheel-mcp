@@ -22,7 +22,7 @@
     "name": "list_characters",
     "method": "GET",
     "path": "/characters",
-    "description": "Retrieves a list of characters available to the authenticated service account.\nIncludes presigned URLs for character assets.\nIncludes robot characters, which the web app hides from its picker: a robot has fileExtension \"mjcf\" (its extension stays \"glb\", the format served for preview). Match robots by name from this list rather than expecting the user to supply an ID, and read cartwheel://workflows/robots before exporting one.",
+    "description": "List accessible Cartwheel characters and their signed assets only when the user asks to browse or select a character, or a requested Cartwheel task needs one. Do not list characters to check capabilities or answer general questions. Robots have fileExtension \"mjcf\" and preview as GLB; see cartwheel://workflows/robots before exporting.",
     "parameters": [
       {
         "name": "limit",
@@ -712,7 +712,7 @@
     "name": "search_motions",
     "method": "POST",
     "path": "/motion/search",
-    "description": "Searches the motion library with optional filtering by category, subcategory, tags, and search term.\nReturns paginated results with motion items and category aggregation information.",
+    "description": "Find existing Cartwheel motion assets when the user asks to browse, preview, or retrieve them. Do not search for examples when answering general animation questions. Returns paginated matches and category summaries.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
