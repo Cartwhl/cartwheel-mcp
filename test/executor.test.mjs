@@ -243,3 +243,26 @@ test('canonical executor classifies byte overflow from native and injected trans
     throw new Error('Response too large: upstream diagnostic');
   } }), error => !(error instanceof SceneListTooLargeError));
 });
+
+test('motion processing receipts preserve saved IDs, status and documented stitch timing', () => {
+  const bvhURL = 'https://cartwheel-mogen-resources.s3.us-east-1.amazonaws.com/result.bvh?X-Amz-Signature=fixture';
+  const receipt = { motionID: 'motion-looped', loopID: 'loop-1', status: 'COMPLETED' };
+  assert.deepEqual(projectToolOutput('loop_motion', { ...receipt, bvhURL, internalJobURL: bvhURL }), { ...receipt, bvhURL });
+  assert.deepEqual(projectToolOutput('loop_motion', { ...receipt, bvhURL: 'https://untrusted.example/result.bvh' }), receipt);
+
+  const result = { firstStitchEndDelay: 2.5, firstStitchEndDelayFrames: 75, secondStitchStartDelay: 1.8, secondStitchStartDelayFrames: 54 };
+  const stitch = { motionID: 'motion-stitched', stitchID: 'stitch-1', bvhURL, result };
+  assert.deepEqual(projectToolOutput('stitch_motions', { ...stitch, result: { ...result, debugURL: bvhURL } }), stitch);
+});
+
+test('a diagnostic preview cannot masquerade as the source media ID on a batch motion or its variations', () => {
+  const sourceVideoMediaID = 'media-01J00000000000000000000000';
+  const diagnosticURL = 'https://cartwheel-mogen-resources-staging.s3.us-east-1.amazonaws.com/mogen/debug.mp4?X-Amz-Signature=fixture';
+  const input = { items: [{ jobID: 'scoot-1', sourceVideoMediaID: diagnosticURL, variations: [
+    { variationID: 0, sourceVideoMediaID: diagnosticURL }, { variationID: 1, sourceVideoMediaID },
+  ] }, { jobID: 'capture-1', sourceVideoMediaID }], nextToken: 'next-page' };
+  assert.deepEqual(projectToolOutput('list_batch_motions', input), {
+    items: [{ jobID: 'scoot-1', variations: [{ variationID: 0 }, { variationID: 1, sourceVideoMediaID }] },
+      { jobID: 'capture-1', sourceVideoMediaID }], nextToken: input.nextToken,
+  });
+});

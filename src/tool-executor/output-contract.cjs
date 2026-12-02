@@ -69,6 +69,9 @@ const characterFields = { jobID: string, characterID: string, characterName: str
   characterFbxURL: nullableString, baseFbxURL: nullableString, baseGlbURL: nullableString, thumbnailURL: nullableString,
   configURL: nullableString, tempConfigURL: nullableString, referenceImageURL: nullableString, meshURL: nullableString,
   markerAdjustmentEligible: boolean, mappingAdjustmentEligible: boolean, rotationOffsets };
+const motionReceipt = { motionID: { ...string, minLength: 1 }, status: string, bvhURL: string };
+const stitchTiming = object({ firstStitchEndDelay: number, firstStitchEndDelayFrames: { type: 'integer' },
+  secondStitchStartDelay: number, secondStitchStartDelayFrames: { type: 'integer' } });
 const categoryInformation = array(object({ category: string, docCount: number,
   subcategories: array(object({ subcategory: string, docCount: number,
     tags: array(object({ tag: string, docCount: number })) })) }));
@@ -79,6 +82,7 @@ const outputSchemas = {
   list_characters: object({ characters: array(object(characterFields)), nextToken: nullableString }, ['characters']),
   generate_motion: batch, get_batch: batch, list_batch_motions: motions,
   get_character: object(characterFields, ['characterID']),
+  list_batch_characters: object({ items: array(object({ ...characterFields, createdBy: string }, ['characterID'])), nextToken: nullableString }, ['items']),
   list_scenes: object({ scenes: array(scene), nextToken: string }, ['scenes']), get_scene: scene,
   set_scene_character: { type: 'object', oneOf: [scene, pendingSceneRetarget] }, apply_motion_edit: scene,
   get_motion: object({ ...motionFields, motionID: string, sourceBvhURL: string, fbxURL: string, gltfURL: string }),
@@ -86,6 +90,8 @@ const outputSchemas = {
     categoryAndSubcategories: array(string), mp4URL: string, gifURL: string })), total: number, pageSize: number,
     categoryInformation, hasMore: boolean, lastSort: array({ oneOf: [number, string] }) }, ['items']),
   list_motions: motions, create_scene: scene,
+  loop_motion: object({ ...motionReceipt, loopID: string }, ['motionID']),
+  stitch_motions: object({ ...motionReceipt, stitchID: string, result: stitchTiming }, ['motionID']),
   list_motion_edits: object({ jobs: array(edit) }, ['jobs']), get_motion_edit: edit,
   save_key_poses: object({ status: { const: 204 } }, ['status']), export_scene: exportsResult, get_scene_exports: exportsResult,
 };
@@ -138,6 +144,9 @@ function projectToolOutput(name, value, secrets = []) {
     for (const field of ['bvhURL', 'sourceBvhURL', 'studioPreviewURL', 'fbxURL', 'gltfURL', 'cwmsURL', 'cameraFbxURL', 'cameraJsonURL']) {
       if (!safeAsset(result[field])) delete result[field];
     }
+    // Disambiguated Scoot batches can put a signed diagnostic video here, not a media ID.
+    const mediaID = result.sourceVideoMediaID;
+    if (typeof mediaID !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(mediaID)) delete result.sourceVideoMediaID;
     if (!nested && Array.isArray(result.variations)) result.variations = result.variations.map(item => normalizeMotion(item, true));
     return result;
   };
@@ -145,6 +154,12 @@ function projectToolOutput(name, value, secrets = []) {
     value = { ...value, items: value.items.map(item => normalizeMotion(item)) };
   }
   if (name === 'get_motion') value = normalizeMotion(value);
+  if ((name === 'loop_motion' || name === 'stitch_motions') && Object.hasOwn(value ?? {}, 'bvhURL') &&
+      (typeof value.bvhURL !== 'string' || !safeAsset(value.bvhURL))) {
+    // An unusable download does not invalidate the saved motion receipt.
+    const { bvhURL, ...receipt } = value;
+    value = receipt;
+  }
   // MJCF character changes return an accepted retarget job rather than a scene.
   const projectionSchema = name === 'set_scene_character'
     ? (value?.status === 'PROCESSING' ? pendingSceneRetarget : scene) : schema;
