@@ -170,8 +170,8 @@ export function viewerResource(environment = 'production') {
     uri: viewerResourceUri, mimeType: 'text/html;profile=mcp-app',
     _meta: { ui: { prefersBorder: true, csp: { frameDomains: [origin] } } },
     text: `<!doctype html><html><head><meta name="referrer" content="no-referrer"><style>:root{color-scheme:light dark;background-color:Canvas;color:CanvasText}html,body{margin:0;font:14px system-ui}body{display:flex;flex-direction:column;max-height:inherit}html[data-fill] body{height:100%;overflow:hidden}#viewer-slot{height:380px;flex:0 1 380px;min-height:0}#viewer-slot:empty{display:none}html[data-fill] #viewer-slot{flex:1 1 0}iframe{display:block;width:100%;height:100%;border:0}p{margin:0;padding:16px;flex:0 1 auto;min-height:0;overflow:auto;box-sizing:border-box}</style></head><body><p id="status" role="status">Loading Cartwheel preview…</p><div id="viewer-slot"></div><script>
-let frame, current, initialized = false, capabilities = {}, nextID = 2;
-let seen = new Set(), terminal = false, followupSent = false, latest;
+let frame, current, initialized = false, nextID = 2;
+let seen = new Set(), terminal = false, latest;
 let originalCharacterPreview = false;
 let expectedInput, completeInputs = 0;
 let readinessTimer;
@@ -222,8 +222,8 @@ const updateTheme = context => {
 };
 preferredScheme.addEventListener('change', applyTheme);
 applyTheme();
-const statusTexts = {loading:'Opening preview; rendering is not yet confirmed.',ready:'Preview is ready.',incompatible_rig:'Preview failed: incompatible rigs.',asset_load_failed:'Preview failed: an asset could not be loaded.'};
-const instructions = {loading:statusTexts.loading,ready:statusTexts.ready,
+const statusTexts = {loading:'Opening preview; rendering is not yet confirmed.',ready:'Preview is ready.',incompatible_rig:'Preview failed: incompatible rigs.',asset_load_failed:'Preview failed: an asset could not be loaded.',playback_unconfirmed:'Playback not yet confirmed.'};
+const instructions = {...statusTexts,
   incompatible_rig:'Preview failed: incompatible rigs. Keep the requested assets; do not retry automatically.',
   asset_load_failed:'Preview failed: keep the requested assets. Do not retry automatically or claim the preview is showing.'};
 const rpc = (method, params) => {
@@ -240,13 +240,10 @@ const publish = () => {
     'The original motion does not fit the selected character. If the user explicitly requested this exact pair, make one view_character_motion follow-up with the same IDs and retarget:true unless the user asked to keep the original or said not to retarget. Confirm any credit spend before dispatch. Never retry the retarget request.' :
     instructions[latest]}];
   rpc('ui/update-model-context', {content,structuredContent:{...current,status:latest,...(eligible ? {originalCharacterMismatch:true} : {})}});
-  if (['incompatible_rig','asset_load_failed'].includes(latest) && !followupSent && capabilities.message?.text) {
-    followupSent = true;
-    rpc('ui/message', {role:'user',content:[{type:'text',text:JSON.stringify({...current,status:latest,message:statusTexts[latest]})}]});
-  }
 };
 const report = value => {
-  if (!current || terminal || latest === value || (latest === 'ready' && value === 'loading')) return;
+  if (!current || terminal || latest === value ||
+      (value === 'loading' && (latest === 'ready' || latest === 'playback_unconfirmed'))) return;
   latest = value;
   if (['incompatible_rig','asset_load_failed'].includes(value)) terminal = true;
   if (value === 'ready' || terminal) clearReadinessTimer();
@@ -258,7 +255,7 @@ const reset = () => {
   if (frame) frame.remove();
   frame = undefined; current = undefined; latest = undefined;
   originalCharacterPreview = false;
-  seen = new Set(); terminal = false; followupSent = false;
+  seen = new Set(); terminal = false;
   status.hidden = false; status.textContent = 'Loading Cartwheel preview…';
 };
 let lastWidth, lastHeight;
@@ -281,14 +278,15 @@ window.addEventListener('message', event => {
   if (frame && event.source === frame.contentWindow && event.origin === '${origin}') {
     const data = event.data;
     if (data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length === 2 &&
-        data.type === 'cartwheel/asset-viewer-status' && typeof data.status === 'string' && Object.hasOwn(statusTexts,data.status)) report(data.status);
+        data.type === 'cartwheel/asset-viewer-status' && typeof data.status === 'string' &&
+        data.status !== 'playback_unconfirmed' && Object.hasOwn(statusTexts,data.status)) report(data.status);
     return;
   }
   if (event.source !== window.parent || event.data?.jsonrpc !== '2.0') return;
   const message = event.data;
   if (Number.isSafeInteger(message.id) && message.id >= 2 && message.id < nextID) return;
   if (message.id === 1 && message.result && !initialized) {
-    initialized = true; capabilities = message.result.hostCapabilities ?? {};
+    initialized = true;
     updateTheme(message.result.hostContext);
     updateLayout(message.result.hostContext);
     window.parent.postMessage({jsonrpc:'2.0',method:'ui/notifications/initialized'}, '*'); notifySize(); publish(); return;
@@ -353,7 +351,7 @@ window.addEventListener('message', event => {
     // One total deadline covers document/entry boot and asset fetches. A loading
     // handshake does not extend it. Guard even an already-queued stale callback.
     readinessTimer = setTimeout(() => {
-      if (frame === instance && latest !== 'ready' && !terminal) report('asset_load_failed');
+      if (frame === instance && latest !== 'ready' && !terminal) report('playback_unconfirmed');
     }, 30000);
     frame.src = url.href; slot.appendChild(frame); report('loading');
   } catch {
