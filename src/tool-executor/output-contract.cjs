@@ -23,7 +23,7 @@ const batch = object({ batchID: string, status: string, estimatedSecondsWaitTime
   batchName: string, rejectedReason: string, type: string, model: string, loop: boolean, requestedDuration: number, createdAt: string,
   exportSettings: batchExportSettings, numPeopleByMediaID: { type: 'object', additionalProperties: number },
   modelProperties: object({ comicModel: string, facialCapture: boolean, footPlanting: boolean, qualityPreset: string,
-    numPeople: number, duration: number, cfgScale: number }),
+    numPeople: number, duration: number, cfgScale: number, characterType: string }),
   downloadURL: nullableString, thumbnailURL: nullableString, batchZipExportStatus: string, batchZipFileCount: number,
   numTotalJobs: number, numSucceededJobs: number, numFailedJobs: number }, ['batchID', 'status']);
 const assets = array(nullableString);
