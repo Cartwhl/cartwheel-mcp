@@ -19,13 +19,13 @@ Cartwheel MCP connects your AI assistant to [Cartwheel](https://getcartwheel.com
 ## What you need
 
 - **Node.js 22 or newer** and Git.
-- **A Cartwheel production account with API access** and a project API key. API access is available on Individual Basic, Individual Pro, Team Standard, Team Pro, and Team Scale. Check the [current plans](https://getcartwheel.com/pricing) for credit and batch/concurrency limits.
+- **A Cartwheel production account and a project API key.** Every current plan includes API access. Available models, credits, batch sizes, and concurrency vary by plan. [Compare plans](https://getcartwheel.com/pricing).
 - **An MCP client that can launch local stdio servers.** This repository runs on your machine; it is not a hosted MCP URL.
 - **Blender only if you want to render the examples.** The MCP server itself does not require Blender.
 
 ## 1. Get a Cartwheel API key
 
-1. Open [Cartwheel](https://getcartwheel.com), choose an API-enabled plan (Individual Basic, Individual Pro, Team Standard, Team Pro, or Team Scale), and create your account. Complete email verification and any plan setup shown by the site.
+1. If you already have a workspace, continue to step 2. To try the API without a subscription, open [pricing](https://getcartwheel.com/pricing), choose **Set up Pay As You Go**, create an account, and add a payment method. You can try all apps and models for $0.15 per credit, up to 100 lifetime credits ($15). If you later upgrade to Individual Standard or Individual Pro, up to $15 of paid usage counts toward your first subscription payment.
 2. Open your Cartwheel dashboard and select **[API keys](https://app.getcartwheel.com/api-keys)**.
 3. Create or reveal a key for your workspace/project. Key management may require a workspace administrator.
 4. Copy the **secret key value**. The project ID and API Gateway key ID are not substitutes.
@@ -355,7 +355,7 @@ Read [SECURITY.md](SECURITY.md) for the trust boundary and reporting details.
 | Symptom | Action |
 | --- | --- |
 | `CARTWHEEL_API_KEY is required` | Supply the key in the environment of the process your MCP client launches. |
-| HTTP 403 | Check the secret key, production environment, workspace permissions, and API-enabled plan. |
+| HTTP 403 | Check the project key, production environment, workspace permissions, and whether the plan includes the requested model or operation. |
 | Invalid arguments | Read the tool's schema. Text generation requires `prompts` and `requestedModel`; video capture requires `mediaIDs` and `comicModel: "comic4"`. Both require complete `exportSettings`. |
 | Video capture cannot read the reference | Creating a media slot does not upload the video. Complete the signed PUT before submitting capture. |
 | Character is still unrigged after download | Wait for `COMPLETE`; for uploads, use `baseFbxURL`/`baseGlbURL`, not the original `characterFileURL`. |

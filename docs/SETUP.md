@@ -10,13 +10,13 @@ The video is an edited walkthrough captured during real browser interactions. It
 
 ## Create your account
 
-1. Visit [getcartwheel.com](https://getcartwheel.com).
-2. Select **Free trial** and review the current plans. Choose a plan that explicitly includes API access: **Individual Basic**, **Individual Pro**, **Team Standard**, **Team Pro**, or **Team Scale**. The recording uses **Individual Pro** as an example.
-3. On **Create account**, use your email address or Google account. Enter your name and complete the sign-in information.
-4. Choose what you create, then select **Blender** under **Where will your motion end up?**
-5. Complete the registration, email verification, terms, and any checkout presented by Cartwheel. Review the current plan and trial conditions before confirming a subscription.
+If you already have a workspace, skip to [Get a project API key](#get-a-project-api-key). Every current Cartwheel plan includes API access.
 
-Plan names, pricing, limits, and signup details may change. Use the current information on Cartwheel's website rather than the recording as a pricing reference.
+1. Open [Cartwheel pricing](https://getcartwheel.com/pricing). To try the API without a subscription, select **Set up Pay As You Go**. The recording shows Individual Pro, another option on the pricing page.
+2. Create your account, complete the onboarding questions for your workflow, and follow any verification prompts.
+3. Add a payment method to finish Pay As You Go setup. You can use all apps and models at $0.15 per credit, up to 100 credits ($15) over the lifetime of the workspace.
+
+When you're ready to subscribe, return to [pricing](https://getcartwheel.com/pricing) as a workspace administrator and choose **Upgrade** on Individual Standard or Individual Pro. Review the discount before confirming. Pay As You Go usage you've already paid for reduces the first subscription payment by up to $15. The subscription starts immediately.
 
 ## Get a project API key
 
@@ -26,7 +26,7 @@ Open the [production dashboard](https://app.getcartwheel.com/) and select **API 
 
 Use **Create new key** when available, or **Reveal key** for an existing key you are authorized to use. Copy the secret value. Your project ID, a key's display name, and the API Gateway key ID are not API credentials.
 
-If the page says key management is only available to workspace admins, ask a workspace administrator to provision the key. Having an API-enabled plan does not necessarily give every workspace member permission to manage keys.
+If the page says key management is only available to workspace admins, ask a workspace administrator to provision the key.
 
 ## Install and connect the MCP server
 
