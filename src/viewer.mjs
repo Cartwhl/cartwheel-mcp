@@ -128,7 +128,9 @@ async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app
       const count = typeof motion.sourceVideoMediaID === 'string' && Object.hasOwn(data.numPeopleByMediaID, motion.sourceVideoMediaID)
         ? data.numPeopleByMediaID[motion.sourceVideoMediaID] : undefined;
       const bvhs = motion.mhrBvhURLs, identities = motion.mhrIdentityJsonURLs;
-      const meshUrl = data.modelProperties?.characterType === 'GNMHR' ? `https://resources${environment === 'staging' ? '-staging' : ''}.getcartwheel.com/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb` : undefined;
+      const meshUrl = environment === 'staging' && data.modelProperties?.characterType === 'GNMHR'
+        ? 'https://resources-staging.getcartwheel.com/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb'
+        : undefined;
       if (motion.status !== 'COMPLETED' || (motion.motionID && motion.motionID !== motionID) ||
           (motion.variations && motion.variations.length > 1) ||
           !Number.isInteger(count) || count < 1 || count > 4 ||

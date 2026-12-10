@@ -358,15 +358,20 @@ test('local capture preview resolves the exact paginated job and all original in
   }
 });
 
-test('GNMHR batch metadata selects the environment’s mesh for every captured performer', async t => {
-  const client = await connect(t, async url => {
-    if (url.pathname === '/batch/batch-capture') {
-      return Response.json({ ...captureBatch, modelProperties: { characterType: 'GNMHR' } });
-    }
-    assert.equal(url.pathname, '/motions/batch-capture');
-    return Response.json({ items: [captureMotion] });
-  });
-  for (const [environment, host] of [['production', 'resources.getcartwheel.com'], ['staging', 'resources-staging.getcartwheel.com']]) {
+test('only staging GNMHR capture previews override the default mesh', async t => {
+  const stagingMesh = 'https://resources-staging.getcartwheel.com/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb';
+  for (const [environment, characterType, expectedMesh] of [
+    ['staging', 'GNMHR', stagingMesh], ['staging', 'MHR'], ['staging'],
+    ['production', 'GNMHR'], ['production', 'MHR'], ['production'],
+  ]) {
+    const client = await connect(t, async url => {
+      if (url.pathname === '/batch/batch-capture') {
+        return Response.json({ ...captureBatch, ...(characterType && { modelProperties: { characterType } }) });
+      }
+      assert.equal(url.pathname, '/motions/batch-capture');
+      const mhrIdentityJsonURLs = [0, 1].map(i => `https://bucket.s3.amazonaws.com/identity-${i}.json`);
+      return Response.json({ items: [{ ...captureMotion, mhrIdentityJsonURLs }] });
+    });
     const result = await invokeViewer(captureArgs, {
       environment,
       invokeTool: (name, args) => client.callTool({ name, arguments: args }),
@@ -374,8 +379,7 @@ test('GNMHR batch metadata selects the environment’s mesh for every captured p
     assert.equal(result.isError, false);
     const fragment = new URLSearchParams(new URL(result._meta.viewerUrl).hash.slice(1));
     const actors = JSON.parse(fragment.get('actors'));
-    const meshUrl = `https://${host}/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb`;
-    assert.deepEqual(actors.map(actor => actor.meshUrl), [meshUrl, meshUrl]);
+    assert.deepEqual(actors.map(actor => actor.meshUrl), [expectedMesh, expectedMesh]);
   }
 });
 

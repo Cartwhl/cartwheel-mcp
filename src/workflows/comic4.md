@@ -23,7 +23,7 @@ The `list_batch_motions` items are retained without removing fields. Keep the or
 - `bvhURL` is a primary body motion; `bvhURLs` can contain additional body motions. It is not the full facial performance.
 - `exportURLs` and `exportFilenames` align by export slot. A null URL means that export is not ready, not that the actor can be discarded.
 - `faceURLs[i].bvhURL` is the API's existing field name for that person's **MHR FBX**. Save it as FBX and inspect its meshes, shape keys and animation; do not parse it as body BVH.
-- `mhrBvhURLs` and `mhrIdentityJsonURLs` align by output index. Their identity, height and morph data must be applied to a compatible MHR asset. Comic 4.5 batches report `modelProperties.characterType: "GNMHR"` in `get_batch`: their pairs belong on the GNMHR asset (`char-upload-GNMHR`, MHR's body and skeleton with a GNM head). A missing `characterType` means MHR.
+- `mhrBvhURLs` and `mhrIdentityJsonURLs` align by output index. For downloads, match each pair to the rig reported by `get_batch` in `modelProperties.characterType`. A missing value means MHR. The staging capture viewer uses `char-upload-GNMHR` for GNMHR batches. Production capture previews use the default MHR mesh.
 - `cameraFbxURL`, when present, is the reconstructed source camera. Import it to inspect alignment; do not imply it contains unobserved scene geometry.
 - `sourceVideoMediaID` can be resolved with `get_media` for the reference video.
 
