@@ -50,7 +50,7 @@ export async function invokeViewer(args, { environment = 'production', invokeToo
     }) }] };
   }
   const url = new URL('/asset-viewer.html', appOrigin(environment));
-  if (args.batchID) return invokeCaptureViewer(args, { url, invokeTool, app });
+  if (args.batchID) return invokeCaptureViewer(args, { url, invokeTool, app, environment });
   const characterID = args.characterID ?? 'char-upload-MHR';
   const autoRig = Boolean(args.motionID && !args.characterID);
   const character = characterID !== 'char-upload-MHR'
@@ -100,7 +100,7 @@ export async function invokeViewer(args, { environment = 'production', invokeToo
   };
 }
 
-async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app }) {
+async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app, environment }) {
   const identity = { batchID, motionID, motionName: motionID,
     characterID: 'char-upload-MHR', characterName: 'MHR', retryable: false };
   const unavailable = () => {
@@ -128,6 +128,9 @@ async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app
       const count = typeof motion.sourceVideoMediaID === 'string' && Object.hasOwn(data.numPeopleByMediaID, motion.sourceVideoMediaID)
         ? data.numPeopleByMediaID[motion.sourceVideoMediaID] : undefined;
       const bvhs = motion.mhrBvhURLs, identities = motion.mhrIdentityJsonURLs;
+      const meshUrl = environment === 'staging' && data.modelProperties?.characterType === 'GNMHR'
+        ? 'https://resources-staging.getcartwheel.com/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb'
+        : undefined;
       if (motion.status !== 'COMPLETED' || (motion.motionID && motion.motionID !== motionID) ||
           (motion.variations && motion.variations.length > 1) ||
           !Number.isInteger(count) || count < 1 || count > 4 ||
@@ -136,7 +139,7 @@ async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app
       for (let index = 0; index < count; index++) {
         // No filtering, fallback to primary bvhURL, or compaction of null slots.
         if (!safeViewerAsset(bvhs[index]) || !safeViewerAsset(identities[index])) return unavailable();
-        actors.push({ actorId: `capture-${index}`, bvhUrl: bvhs[index], identityUrl: identities[index],
+        actors.push({ actorId: `capture-${index}`, bvhUrl: bvhs[index], identityUrl: identities[index], ...(meshUrl ? { meshUrl } : {}),
           characterName: 'MHR', motionName: motionID, retargetedMotion: false });
       }
       url.hash = new URLSearchParams({ actors: JSON.stringify(actors) }).toString();

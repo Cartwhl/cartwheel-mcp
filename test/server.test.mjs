@@ -358,6 +358,31 @@ test('local capture preview resolves the exact paginated job and all original in
   }
 });
 
+test('only staging GNMHR capture previews override the default mesh', async t => {
+  const stagingMesh = 'https://resources-staging.getcartwheel.com/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb';
+  for (const [environment, characterType, expectedMesh] of [
+    ['staging', 'GNMHR', stagingMesh], ['staging', 'MHR'], ['staging'],
+    ['production', 'GNMHR'], ['production', 'MHR'], ['production'],
+  ]) {
+    const client = await connect(t, async url => {
+      if (url.pathname === '/batch/batch-capture') {
+        return Response.json({ ...captureBatch, ...(characterType && { modelProperties: { characterType } }) });
+      }
+      assert.equal(url.pathname, '/motions/batch-capture');
+      const mhrIdentityJsonURLs = [0, 1].map(i => `https://bucket.s3.amazonaws.com/identity-${i}.json`);
+      return Response.json({ items: [{ ...captureMotion, mhrIdentityJsonURLs }] });
+    });
+    const result = await invokeViewer(captureArgs, {
+      environment,
+      invokeTool: (name, args) => client.callTool({ name, arguments: args }),
+    });
+    assert.equal(result.isError, false);
+    const fragment = new URLSearchParams(new URL(result._meta.viewerUrl).hash.slice(1));
+    const actors = JSON.parse(fragment.get('actors'));
+    assert.deepEqual(actors.map(actor => actor.meshUrl), [expectedMesh, expectedMesh]);
+  }
+});
+
 test('capture preview fails atomically for missing, unsafe, incomplete or ambiguous actor outputs', async () => {
   const cases = [
     { mhrBvhURLs: undefined }, { mhrIdentityJsonURLs: undefined },
