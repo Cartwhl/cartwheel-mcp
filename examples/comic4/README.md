@@ -45,7 +45,7 @@ To recast the second actor's body on an accessible GLB character, use `get_motio
 
 ## Import the captured MHR performers
 
-`import_capture.py` imports one to four MHR FBXs and the optional reconstructed camera into a new Blender 5 scene. It preserves actor placement, body animation, hand articulation, and facial shape keys under one common parent. It does not transfer faces to an arbitrary character or correct contacts automatically.
+`import_capture.py` imports one to four MHR FBXs and the optional reconstructed camera into a new Blender 5 scene. It preserves actor placement, body animation, hand articulation, and facial shape keys under one common parent. It does not transfer faces to an arbitrary character or correct contacts automatically. It uses Blender's Legacy FBX importer (`bpy.ops.import_scene.fbx`), which widens each shape key's slider to fit signed GNMHR facial weights; the default FBX importer in Blender 5.1 through 5.3 clamps them to 0 to 1.
 
 ```sh
 blender --background --disable-autoexec --python-exit-code 1 --python examples/comic4/import_capture.py -- \

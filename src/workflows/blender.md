@@ -61,3 +61,12 @@ Inspect a moving preview as well. A low foot-sliding score alone does not establ
 Run the same `render_examples.py` command without `--preview-only` for the final movies. It uses the approved contact workflow automatically, checks the scenes, renders Cycles frame sequences, and encodes MP4s. After Hours is 1920 × 1200 with original music; Garden and Moon are 1600 × 1000. All are eight seconds at 24 fps. Output files are written beside the example scripts and are overwritten on rebuild; save user-edited scenes separately.
 
 Return the movie and editable scene paths, mention the validation performed, and describe any remaining limitations. The server supplies API tools and this workflow; Blender execution and local file access remain with the MCP client's authorized tools. No shell execution, general filesystem access, or additional API endpoints are exposed by the server.
+
+## Other formats
+
+FBX and GLB downloads can carry shape-key animation outside 0 to 1. Comic 4.5 GNMHR facial weights (`gnm_expr_*`, `gnm_id_*`) are signed, typically between -5 and +5, and 0 is neutral. Blender keeps the keyframes but clamps playback to each shape key's slider range, which defaults to 0 to 1:
+
+1. FBX: import with `bpy.ops.import_scene.fbx` (File > Import > FBX (.fbx) (Legacy)), which widens every slider to fit. The default FBX importer in Blender 5.1 through 5.3 does not.
+2. GLB: the glTF importer widens each slider only to the first keyframe. After import, set every animated shape key's `slider_min` and `slider_max` to cover its own F-curve range. The same step repairs an FBX imported with the default importer.
+
+Never rescale, clamp or remap the weights to 0 to 1. Confirm that a shape key with negative keys evaluates negative before rendering. Blender's hard slider limit is -10 to +10; report any weight beyond it.
