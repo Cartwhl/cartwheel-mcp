@@ -435,6 +435,29 @@ test('capture input is strict before API access and pagination is bounded withou
   assert.equal(calls, 1);
 });
 
+test('capture preview labels a GNMHR batch with each environment mesh and keeps an unmarked batch on MHR', async () => {
+  const gnmhr = { ...captureBatch, modelProperties: { characterType: 'GNMHR' } };
+  const mesh = host => `https://${host}.getcartwheel.com/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb`;
+  for (const [environment, batch, characterID, characterName, meshUrl] of [
+    ['staging', gnmhr, 'char-upload-GNMHR', 'GNMHR', mesh('resources-staging')],
+    ['production', gnmhr, 'char-upload-GNMHR', 'GNMHR', mesh('resources')],
+    ['staging', captureBatch, 'char-upload-MHR', 'MHR', undefined],
+    ['production', captureBatch, 'char-upload-MHR', 'MHR', undefined],
+  ]) {
+    const result = await invokeViewer(captureArgs, { environment, invokeTool: async name => ({ structuredContent:
+      name === 'get_batch' ? batch : { items: [captureMotion] } }) });
+    assert.equal(result.isError, false, environment);
+    assert.equal(result.structuredContent.characterID, characterID);
+    assert.equal(result.structuredContent.characterName, characterName);
+    const actors = JSON.parse(new URLSearchParams(new URL(result._meta.viewerUrl).hash.slice(1)).get('actors'));
+    assert.equal(actors.length, 2);
+    for (const actor of actors) {
+      assert.equal(actor.characterName, characterName);
+      assert.equal(actor.meshUrl, meshUrl);
+    }
+  }
+});
+
 test('preview presentation is discoverable without API calls and keeps media in UI-only metadata', async t => {
   const client = await connect(t, async () => assert.fail('Presenting existing previews must not call the API'));
   assert.deepEqual((await client.listTools()).tools.find(tool => tool.name === previewsTool.name), previewsTool);

@@ -1,6 +1,6 @@
 import { safeAsset } from './tool-executor/index.cjs';
 
-export const viewerResourceUri = 'ui://cartwheel/asset-viewer/v6.html';
+export const viewerResourceUri = 'ui://cartwheel/asset-viewer/v7.html';
 export const viewerTool = {
   name: 'view_character_motion',
   description: 'Open one specific existing character or motion asset, embedded in MCP Apps clients or as a private, expiring preview link in other clients. Use exact IDs returned by Cartwheel; do not guess IDs, construct asset URLs, or substitute another asset. Default to the saved motion: omit characterID for its matching built-in rig, or supply characterID to use that character if compatible. If the user explicitly requested this motion on this character and the original preview reports a confirmed rig mismatch, make one follow-up with the same IDs and retarget=true. A user can also explicitly request retargeting. Do not retarget if the user asked to keep the original or said not to retarget. Never use this fallback for an inferred character, another kind of failure, or an already-retargeted preview. Confirm any credit spend before dispatch; never retry the retarget request. For all original MHR performers from a completed capture, provide batchID and motionID without characterID; this reads only the known batch (up to 10 pages of 10 records), preserves capture indices and placement, and never retargets. Omit motionID for rest pose. Opening does not confirm rendering.',
@@ -50,7 +50,7 @@ export async function invokeViewer(args, { environment = 'production', invokeToo
     }) }] };
   }
   const url = new URL('/asset-viewer.html', appOrigin(environment));
-  if (args.batchID) return invokeCaptureViewer(args, { url, invokeTool, app });
+  if (args.batchID) return invokeCaptureViewer(args, { url, invokeTool, app, environment });
   const characterID = args.characterID ?? 'char-upload-MHR';
   const autoRig = Boolean(args.motionID && !args.characterID);
   const character = characterID !== 'char-upload-MHR'
@@ -100,17 +100,19 @@ export async function invokeViewer(args, { environment = 'production', invokeToo
   };
 }
 
-async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app }) {
+async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app, environment }) {
   const identity = { batchID, motionID, motionName: motionID,
     characterID: 'char-upload-MHR', characterName: 'MHR', retryable: false };
   const unavailable = () => {
     const structuredContent = { ...identity, status: 'assets_unavailable' };
     return { isError: true, structuredContent, content: [{ type: 'text', text: JSON.stringify({ ...structuredContent,
-      message: 'All requested original MHR performer assets could not be verified within the batch preview limits. No preview was opened. Do not omit performers, regenerate, retarget or retry automatically.' }) }] };
+      message: `All requested original ${identity.characterName} performer assets could not be verified within the batch preview limits. No preview was opened. Do not omit performers, regenerate, retarget or retry automatically.` }) }] };
   };
   const batch = await invokeTool('get_batch', { batchID });
   if (batch.isError) return batch;
   const data = batch.structuredContent;
+  if (data?.modelProperties?.characterType === 'GNMHR')
+    Object.assign(identity, { characterID: 'char-upload-GNMHR', characterName: 'GNMHR' });
   if (data?.batchID !== batchID || data.status !== 'COMPLETED' || !data.numPeopleByMediaID) return unavailable();
   // Batch pagination is job-based, not performer-based. Never enumerate the org
   // or assume the desired job is the first result. Stop at the exact job ID.
@@ -128,6 +130,7 @@ async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app
       const count = typeof motion.sourceVideoMediaID === 'string' && Object.hasOwn(data.numPeopleByMediaID, motion.sourceVideoMediaID)
         ? data.numPeopleByMediaID[motion.sourceVideoMediaID] : undefined;
       const bvhs = motion.mhrBvhURLs, identities = motion.mhrIdentityJsonURLs;
+      const meshUrl = identity.characterID === 'char-upload-GNMHR' ? `https://resources${environment === 'staging' ? '-staging' : ''}.getcartwheel.com/character-uploads/FREE_CHARACTERS/char-upload-GNMHR/original.glb` : undefined;
       if (motion.status !== 'COMPLETED' || (motion.motionID && motion.motionID !== motionID) ||
           (motion.variations && motion.variations.length > 1) ||
           !Number.isInteger(count) || count < 1 || count > 4 ||
@@ -136,15 +139,15 @@ async function invokeCaptureViewer({ batchID, motionID }, { url, invokeTool, app
       for (let index = 0; index < count; index++) {
         // No filtering, fallback to primary bvhURL, or compaction of null slots.
         if (!safeViewerAsset(bvhs[index]) || !safeViewerAsset(identities[index])) return unavailable();
-        actors.push({ actorId: `capture-${index}`, bvhUrl: bvhs[index], identityUrl: identities[index],
-          characterName: 'MHR', motionName: motionID, retargetedMotion: false });
+        actors.push({ actorId: `capture-${index}`, bvhUrl: bvhs[index], identityUrl: identities[index], ...(meshUrl ? { meshUrl } : {}),
+          characterName: identity.characterName, motionName: motionID, retargetedMotion: false });
       }
       url.hash = new URLSearchParams({ actors: JSON.stringify(actors) }).toString();
       if (url.hash.length > 32768) return unavailable();
       const structuredContent = { ...identity, status: 'opening', actorCount: count, actorIDs: actors.map(actor => actor.actorId),
         ...(!app ? { previewUrl: url.href } : {}) };
       return { isError: false, structuredContent,
-        content: [{ type: 'text', text: `Opening preview of all ${count} original MHR performers with ${motionID}. Rendering is not yet confirmed.${!app ? ` [Private, expiring preview link](${url.href})` : ''}` }],
+        content: [{ type: 'text', text: `Opening preview of all ${count} original ${identity.characterName} performers with ${motionID}. Rendering is not yet confirmed.${!app ? ` [Private, expiring preview link](${url.href})` : ''}` }],
         _meta: { viewerUrl: url.href } };
     }
     nextToken = listing.nextToken;
@@ -305,7 +308,7 @@ window.addEventListener('message', event => {
         !(Object.hasOwn(args,'batchID') && (!Object.hasOwn(args,'motionID') || Object.hasOwn(args,'characterID') || Object.hasOwn(args,'retarget'))) &&
         !(args.retarget === true && (!args.motionID || !args.characterID))) {
       const autoRig = Boolean(args.motionID && !args.characterID && !args.batchID);
-      expectedInput = { characterID: autoRig ? undefined : args.characterID ?? 'char-upload-MHR',
+      expectedInput = { characterID: autoRig || args.batchID ? undefined : args.characterID ?? 'char-upload-MHR',
         motionID: args.motionID, batchID: args.batchID, autoRig, retarget: args.retarget === true };
       completeInputs++;
     } else expectedInput = undefined;
@@ -323,7 +326,8 @@ window.addEventListener('message', event => {
     if (data?.status !== 'opening') throw new Error();
     // Only reused wrappers get ordering protection; single-call and result-only hosts stay compatible.
     if (completeInputs >= 2 && expectedInput &&
-        (data.characterID !== expectedInput.characterID || data.motionID !== expectedInput.motionID ||
+        ((expectedInput.characterID !== undefined && data.characterID !== expectedInput.characterID) ||
+         data.motionID !== expectedInput.motionID ||
          data.batchID !== expectedInput.batchID || autoRig !== expectedInput.autoRig || retarget !== expectedInput.retarget)) return;
     if (autoRig ? (data.characterID !== undefined || data.characterName !== undefined || typeof data.motionID !== 'string') :
         (typeof data.characterID !== 'string' || typeof data.characterName !== 'string')) throw new Error();
@@ -361,7 +365,7 @@ window.addEventListener('message', event => {
     reset(); status.textContent = 'Preview unavailable. Reopen it from the conversation.'; notifySize();
   }
 });
-window.parent.postMessage({jsonrpc:'2.0',id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'Cartwheel viewer',version:'0.6.0'},appCapabilities:{availableDisplayModes:['fullscreen']}}}, '*');
+window.parent.postMessage({jsonrpc:'2.0',id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'Cartwheel viewer',version:'0.7.0'},appCapabilities:{availableDisplayModes:['fullscreen']}}}, '*');
 </script></body></html>`,
   };
 }

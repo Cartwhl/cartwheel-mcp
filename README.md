@@ -140,7 +140,7 @@ viewer never substitutes a requested character or retries automatically.
 
 Clients advertising the standard `io.modelcontextprotocol/ui` extension with
 `text/html;profile=mcp-app` receive the shared MCP Apps wrapper at
-`ui://cartwheel/asset-viewer/v6.html`. Signed asset URLs stay in per-call
+`ui://cartwheel/asset-viewer/v7.html`. Signed asset URLs stay in per-call
 `_meta.viewerUrl` and its fragment, outside model-visible content and the static
 resource. Other local clients receive a **private, expiring preview URL** in text
 and `structuredContent.previewUrl`, intentionally visible in the conversation.

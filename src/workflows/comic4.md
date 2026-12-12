@@ -23,7 +23,7 @@ The `list_batch_motions` items are retained without removing fields. Keep the or
 - `bvhURL` is a primary body motion; `bvhURLs` can contain additional body motions. It is not the full facial performance.
 - `exportURLs` and `exportFilenames` align by export slot. A null URL means that export is not ready, not that the actor can be discarded.
 - `faceURLs[i].bvhURL` is the API's existing field name for that person's **MHR FBX**. Save it as FBX and inspect its meshes, shape keys and animation; do not parse it as body BVH.
-- `mhrBvhURLs` and `mhrIdentityJsonURLs` align by output index. Their identity, height and morph data must be applied to a compatible MHR asset.
+- `mhrBvhURLs` and `mhrIdentityJsonURLs` align by output index. Their identity, height and morph data must be applied to a compatible MHR asset. Comic 4.5 batches report `modelProperties.characterType: "GNMHR"` in `get_batch`: their pairs belong on the GNMHR asset (`char-upload-GNMHR`, MHR's body and skeleton with a GNM head). A missing `characterType` means MHR.
 - `cameraFbxURL`, when present, is the reconstructed source camera. Import it to inspect alignment; do not imply it contains unobserved scene geometry.
 - `sourceVideoMediaID` can be resolved with `get_media` for the reference video.
 
@@ -34,6 +34,8 @@ Do not mix body exports and camera/MHR data until their units, axes, frame rate 
 The bundled `import_capture.py` imports MHR FBXs and their camera into Blender 5 with a common parent and retains body, hand and facial animation. Compare source and imported timing at several anchors. If the body and camera exports have different sample cadences, its explicit time-scale options can correct the verified discrepancy for all relevant channels together. Do not apply a guessed or universal factor. See the example README for the observed 537-body-sample / 269-reference-frame case.
 
 Use the captured facial animation on a compatible face rig. A body-only retarget onto another character does not automatically transfer facial shape keys. Verify a close-up against the source before claiming face capture in the final scene. Keep manual cleanup limited and documented; do not replace a failed captured performance with authored animation while presenting it as capture.
+
+GNMHR facial shape keys (`gnm_expr_*` and `gnm_id_*`) carry signed weights, typically between -5 and +5, and 0 is neutral. Blender imports the keyframes intact but clamps playback to each shape key's slider range, which defaults to 0 to 1. For FBX, import with `bpy.ops.import_scene.fbx` (File > Import > FBX (.fbx) (Legacy)), which widens every slider to its animated and default values; the default FBX importer in Blender 5.1 through 5.3 does not. For GLB, Blender's glTF importer widens each slider only to the first keyframe, so after import set every animated shape key's `slider_min` and `slider_max` to cover its own F-curve range. The same widening repairs an FBX that went through the default importer. Never rescale, clamp or remap the weights to 0 to 1. Before claiming the face, confirm that a shape key with negative keys has a negative `slider_min` and evaluates negative at that frame. Blender's hard slider limit is -10 to +10; report any weight beyond it instead of letting it clip.
 
 ## Build and review the scene
 
