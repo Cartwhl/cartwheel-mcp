@@ -23,6 +23,13 @@ function toolRequest(name, args = {}) {
   const validate = validators.get(name);
   if (!validate(args)) throw new ToolInputError('Invalid tool arguments', validate.errors);
   try { validateGameArguments(name, args); validateCharacterBatchArguments(name, args); } catch (error) { throw new ToolInputError(error.message); }
+  if (name === 'generate_motion_from_video') {
+    args = { ...args, comicModel: args.comicModel ?? 'comic-physical' };
+    if (args.comicModel === 'comic-physical' && args.loop)
+      throw new ToolInputError('Comic Physical does not support looping. Use comic4 for loop=true.');
+  }
+  if (name === 'generate_motion' && args.requestedModel === 'scoot' && args.loop)
+    throw new ToolInputError('Swing Choreo does not support looping. Use swing for loop=true.');
   let path = tool.path;
   const parameters = tool.parameters ?? [];
   for (const param of parameters.filter(p => p.location === 'path')) {

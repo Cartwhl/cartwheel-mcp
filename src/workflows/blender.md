@@ -16,7 +16,7 @@ python3 /path/to/cartwheel-mcp/examples/blender/render_examples.py \
 
 Use the actual Blender executable on the user's machine. The scripts target Blender 5.2. Select a supported Cycles device; use `CPU` when appropriate. The command builds editable scenes and preview images, then verifies grounding and pose continuity. Python 3 and FFmpeg are required for the complete movie workflow.
 
-For a new generated performance, first use `list_characters` to select an accessible character. Submit `generate_motion` once with Swing, an eight-second prompt, and complete BVH export settings. Poll `get_batch`, then retrieve `list_batch_motions` with the returned batch ID and `limit`. Generation consumes credits; polling must not resubmit the generation. Download the returned BVH using the client's authorized local file tools, and keep signed URLs and raw API responses out of published files. Use the file in the scene's `animate_bot` call or replace the matching example asset.
+For a new generated performance, first use `list_characters` to select an accessible character. Submit `generate_motion` once with Swing Choreo (`requestedModel: "scoot"`) by default, a prompt, and complete BVH export settings. Poll `get_batch`, then retrieve `list_batch_motions` with the returned batch ID and `limit`. Generation consumes credits; polling must not resubmit the generation. Download the returned BVH using the client's authorized local file tools, and keep signed URLs and raw API responses out of published files. Use the file in the scene's `animate_bot` call or replace the matching example asset.
 
 ## New stories use new Cartwheel performances
 
@@ -64,7 +64,7 @@ Return the movie and editable scene paths, mention the validation performed, and
 
 ## Other formats
 
-FBX and GLB downloads can carry shape-key animation outside 0 to 1. Comic 4.5 GNMHR facial weights (`gnm_expr_*`, `gnm_id_*`) are signed, typically between -5 and +5, and 0 is neutral. Blender keeps the keyframes but clamps playback to each shape key's slider range, which defaults to 0 to 1:
+FBX and GLB downloads can carry shape-key animation outside 0 to 1. Comic Physical and legacy Comic 4.5 GNMHR facial weights (`gnm_expr_*`, `gnm_id_*`) are signed, typically between -5 and +5, and 0 is neutral. Blender keeps the keyframes but clamps playback to each shape key's slider range, which defaults to 0 to 1:
 
 1. FBX: import with `bpy.ops.import_scene.fbx` (File > Import > FBX (.fbx) (Legacy)), which widens every slider to fit. The default FBX importer in Blender 5.1 through 5.3 does not.
 2. GLB: the glTF importer widens each slider only to the first keyframe. After import, set every animated shape key's `slider_min` and `slider_max` to cover its own F-curve range. The same step repairs an FBX imported with the default importer.

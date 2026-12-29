@@ -1,6 +1,6 @@
-# Comic 4 performance capture in Blender
+# Comic Physical and Comic 4 performance capture in Blender
 
-Use this workflow when the user supplies a video or asks for captured body and facial performance. Comic 4 supports one to four people. The source performance, capture, character finishing and Blender cinematography are separate stages; preserve their provenance.
+Use this workflow when the user supplies a video or asks for captured body and facial performance. Both models support one to four people. The source performance, capture, character finishing and Blender cinematography are separate stages; preserve their provenance.
 
 ## Prepare and upload
 
@@ -10,7 +10,7 @@ Call `create_media_upload` with the video's extension, name, duration and resolu
 
 ## Capture once and track the batch
 
-Use `list_characters` to select an accessible export character. Call `generate_motion_from_video` with the uploaded `mediaIDs`, `comicModel: "comic4"`, the intended `numPeople`, `facialCapture: true` when faces are needed, and complete `exportSettings`. Use `moveInPlace: false`, `frameStepSize: 1`, consistent axes, and the same frame rate for every actor. Leave loop disabled for a faithful reference comparison. Hand-pose presets and static face expressions are not part of this capture tool.
+Use `list_characters` to select an accessible export character. Call `generate_motion_from_video` with the uploaded `mediaIDs`, `comicModel: "comic-physical"` by default (use `"comic4"` for looping or explicit Comic 4 requests), the intended `numPeople`, `facialCapture: true` when faces are needed, and complete `exportSettings`. Use `moveInPlace: false`, `frameStepSize: 1`, consistent axes, and the same frame rate for every actor. Leave loop disabled for a faithful reference comparison. Hand-pose presets and static face expressions are not part of this capture tool.
 
 Generation consumes credits. Submit once and save the batch ID. Acceptance is an intermediate step, not completion of the user's generation request: continue checking `get_batch` until terminal success or failure. Space checks using `estimatedSecondsWaitTime` when available rather than a tight loop. After a terminal status, retrieve every page of `list_batch_motions` using `limit` and pagination; inspect failed items as well as successful ones, keep each item's complete output arrays, and present every captured performer's available results and requested previews using its original index. If requested outputs are still pending, continue spaced status/output checks within the client's execution limits. Do not discard missing or failed performers or regenerate to obtain results.
 
@@ -23,7 +23,7 @@ The `list_batch_motions` items are retained without removing fields. Keep the or
 - `bvhURL` is a primary body motion; `bvhURLs` can contain additional body motions. It is not the full facial performance.
 - `exportURLs` and `exportFilenames` align by export slot. A null URL means that export is not ready, not that the actor can be discarded.
 - `faceURLs[i].bvhURL` is the API's existing field name for that person's **MHR FBX**. Save it as FBX and inspect its meshes, shape keys and animation; do not parse it as body BVH.
-- `mhrBvhURLs` and `mhrIdentityJsonURLs` align by output index. Their identity, height and morph data must be applied to a compatible MHR asset. Comic 4.5 batches report `modelProperties.characterType: "GNMHR"` in `get_batch`: their pairs belong on the GNMHR asset (`char-upload-GNMHR`, MHR's body and skeleton with a GNM head). A missing `characterType` means MHR.
+- `mhrBvhURLs` and `mhrIdentityJsonURLs` align by output index. Their identity, height and morph data must be applied to a compatible MHR asset. Comic Physical and legacy Comic 4.5 batches report `modelProperties.characterType: "GNMHR"` in `get_batch`: their pairs belong on the GNMHR asset (`char-upload-GNMHR`, MHR's body and skeleton with a GNM head). A missing `characterType` means MHR.
 - `cameraFbxURL`, when present, is the reconstructed source camera. Import it to inspect alignment; do not imply it contains unobserved scene geometry.
 - `sourceVideoMediaID` can be resolved with `get_media` for the reference video.
 

@@ -24,7 +24,7 @@ const workflows = [
     description: 'Generate text motion, retarget with Gaussian contact easing, and verify a Blender scene.',
     file: 'blender.md', directory: 'blender' },
   { uri: comicWorkflowUri, prompt: comicWorkflowPrompt, name: 'comic4_blender_workflow',
-    title: 'Comic 4 → editable Blender performance',
+    title: 'Comic Physical and Comic 4 → editable Blender performance',
     description: 'Upload a video, capture up to four actors with faces, preserve their shared placement, and reveal a new camera angle.',
     file: 'comic4.md', directory: 'comic4' },
   { uri: gameWorkflowUri, prompt: gameWorkflowPrompt, name: 'game_animation_workflow',

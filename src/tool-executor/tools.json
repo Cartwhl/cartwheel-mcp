@@ -182,7 +182,7 @@
     "name": "generate_motion",
     "method": "POST",
     "path": "/motion/fromText",
-    "description": "Generates motion animation based on text prompts. Consumes generation credits. Submit once and retain the returned batchID: acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve all pages of list_batch_motions, inspect individual successes and failures, and present the available results and requested previews. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
+    "description": "Generate motion from text. Prefer Swing Choreo (scoot) by default. Use Swing Sketch (swing) when requested or for looping, duration or CFG controls. Consumes generation credits. Submit once and retain the returned batchID: acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve all pages of list_batch_motions, inspect individual successes and failures, and present the available results and requested previews. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -560,16 +560,16 @@
         },
         "requestedModel": {
           "type": "string",
-          "description": "The model to use for the motion generation",
+          "description": "Prefer scoot (Swing Choreo) unless the user requests swing (Swing Sketch) or needs Sketch controls.",
           "enum": [
             "scoot",
             "swing"
           ],
-          "example": "swing"
+          "example": "scoot"
         },
         "swingProperties": {
           "type": "object",
-          "description": "Optional parameters specific to the 'swing' model. Ignored if requestedModel is not 'swing'.",
+          "description": "Swing Sketch controls only. Omit for Swing Choreo.",
           "properties": {
             "cfgScale": {
               "type": "number",
@@ -1014,7 +1014,7 @@
     "name": "generate_motion_from_video",
     "method": "POST",
     "path": "/motion/fromVideo",
-    "description": "Capture editable body, hand and optional face performance from uploaded videos using Comic 4. Supports 1–4 people per video. Requires uploaded media IDs and complete export settings. Consumes credits: submit once and retain the batchID. Acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve every page of list_batch_motions, inspect individual successes and failures, and present every captured performer's available results and requested previews using its original index. Preserve ordered exports, null slots, MHR face/body assets and camera. Use get_motion with characterID and bodyIndex for a particular actor's body retarget. Keep moveInPlace false to preserve interactions and shared world placement. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
+    "description": "Capture editable body, hand and optional face performance from uploaded videos using Comic Physical by default. Choose Comic 4 when requested or for looping. Supports 1–4 people per video. Requires uploaded media IDs and complete export settings. Consumes credits: submit once and retain the batchID. Acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve every page of list_batch_motions, inspect individual successes and failures, and present every captured performer's available results and requested previews using its original index. Preserve ordered exports, null slots, MHR face/body assets and camera. Use get_motion with characterID and bodyIndex for a particular actor's body retarget. Keep moveInPlace false to preserve interactions and shared world placement. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -1031,9 +1031,11 @@
         "comicModel": {
           "type": "string",
           "enum": [
+            "comic-physical",
             "comic4"
           ],
-          "description": "Explicitly select the Comic 4 performance capture pipeline."
+          "default": "comic-physical",
+          "description": "Comic Physical (comic-physical) is the default. Only Comic 4 (comic4) supports loop=true."
         },
         "numPeople": {
           "type": "integer",
@@ -1335,7 +1337,6 @@
       },
       "required": [
         "mediaIDs",
-        "comicModel",
         "exportSettings"
       ],
       "additionalProperties": false
