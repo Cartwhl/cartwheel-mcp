@@ -80,8 +80,10 @@ For a local terminal session, you can instead copy `.env.example` to `.env`, ent
 | Option | Use it for | Entry point |
 | --- | --- | --- |
 | **swing-edit** | Fresh text-to-motion, paths, poses and constrained editing. Used by the MHR game example. | `edit_motion`; read the `swing_edit_motion` prompt or `cartwheel://workflows/swing-edit`. |
-| Swing | Standalone text generation in batches. | `generate_motion` with `requestedModel: "swing"`. |
-| Comic 4 | Video capture with one to four performers and optional faces. | `generate_motion_from_video`. |
+| Swing Choreo | Recommended for standalone text generation. | `generate_motion` with `requestedModel: "scoot"`. |
+| Swing Sketch | Looping, duration or CFG controls. | `generate_motion` with `requestedModel: "swing"`. |
+| Comic Physical | Default video capture with one to four performers and optional faces. | `generate_motion_from_video`. |
+| Comic 4 | Video capture with looping. | `generate_motion_from_video` with `comicModel: "comic4"`. |
 
 For swing-edit, ask:
 
@@ -91,7 +93,7 @@ swing-edit uses an existing scene timeline slot as its skeleton and export templ
 
 For a standalone Swing batch, try:
 
-> List my Cartwheel characters. Use one to generate an eight-second joyful disco dance with Swing. Submit it once, check the batch until it finishes, and give me the BVH download link.
+> List my Cartwheel characters. Use one to generate a joyful disco dance with Swing Choreo. Submit it once, check the batch until it finishes, and give me the BVH download link.
 
 The workflow is:
 
@@ -107,8 +109,7 @@ Example `generate_motion` arguments:
 {
   "batchName": "My first MCP animation",
   "prompts": ["A person dancing a playful disco groove in place"],
-  "requestedModel": "swing",
-  "swingProperties": { "duration": 8 },
+  "requestedModel": "scoot",
   "exportSettings": {
     "characterID": "REPLACE_WITH_AN_ID_FROM_LIST_CHARACTERS",
     "exportType": "bvh",
@@ -182,7 +183,7 @@ frontend entry must be deployed before the tool is released to that environment.
 | `generate_motion` | Submit text prompts with model and export settings. **Consumes credits.** |
 | `create_media_upload` | Prepare signed upload slots for videos or character-reference images. The client uploads the bytes. |
 | `get_media` | Retrieve reference-media metadata and a fresh download URL. |
-| `generate_motion_from_video` | Capture a video with Comic 4, one to four actors, and optional faces. **Consumes credits.** |
+| `generate_motion_from_video` | Capture a video with Comic Physical or Comic 4, one to four actors, and optional faces. **Consumes credits.** |
 | `get_batch` | Check an asynchronous batch's status and progress. |
 | `list_batch_motions` | Get a batch's motions, BVH links, and previews. |
 | `get_motion` | Retrieve a motion and optional character/export parameters. |
@@ -298,7 +299,7 @@ create_media_upload → client PUTs video bytes → generate_motion_from_video
   → get_batch → list_batch_motions → import every actor into Blender
 ```
 
-Use an authorized video of at most 30 seconds and less than 250 MB. Select `comicModel: "comic4"`, set `numPeople` explicitly for a group, and enable `facialCapture` when needed. The [runnable upload helper and complete request example](examples/comic4/README.md) explain each step. The helper runs through your client's local execution tools; the MCP server has no filesystem access tool.
+Use an authorized video of at most 30 seconds and less than 250 MB. Use Comic Physical by default (select `comicModel: "comic4"` for the Comic 4 example or looping), set `numPeople` explicitly for a group, and enable `facialCapture` when needed. The [runnable upload helper and complete request example](examples/comic4/README.md) explain each step. The helper runs through your client's local execution tools; the MCP server has no filesystem access tool.
 
 Capture returns editable performance data, not a finished scene. Preserve actor indices and shared world placement. Retrieve all body and face outputs from `list_batch_motions`, including the source-camera FBX when available. The API's legacy `faceURLs[i].bvhURL` field points to an **MHR FBX**, not a BVH; a custom character needs a compatible rig or facial retargeting. Use `get_motion` with `characterID` and `bodyIndex` to retarget a particular actor's body. See the [Comic 4 workflow](src/workflows/comic4.md) for import checks and camera-reveal guidance.
 
@@ -356,7 +357,7 @@ Read [SECURITY.md](SECURITY.md) for the trust boundary and reporting details.
 | --- | --- |
 | `CARTWHEEL_API_KEY is required` | Supply the key in the environment of the process your MCP client launches. |
 | HTTP 403 | Check the project key, production environment, workspace permissions, and whether the plan includes the requested model or operation. |
-| Invalid arguments | Read the tool's schema. Text generation requires `prompts` and `requestedModel`; video capture requires `mediaIDs` and `comicModel: "comic4"`. Both require complete `exportSettings`. |
+| Invalid arguments | Read the tool's schema. Text generation requires `prompts` and `requestedModel`; video capture requires `mediaIDs` and defaults to `comicModel: "comic-physical"`. Both require complete `exportSettings`. |
 | Video capture cannot read the reference | Creating a media slot does not upload the video. Complete the signed PUT before submitting capture. |
 | Character is still unrigged after download | Wait for `COMPLETE`; for uploads, use `baseFbxURL`/`baseGlbURL`, not the original `characterFileURL`. |
 | Character preparation times out | It may have consumed credits. Do not repeat automatically. Preserve any returned job ID; see the character workflow for recovery. |

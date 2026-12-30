@@ -89,10 +89,22 @@ test('generation submits the API body once and returns its batch ID', async t =>
   assert.equal(count, 1);
 });
 
+test('text generation recommends Choreo and sends its existing API identifier', async t => {
+  const choreo = { ...generation, requestedModel: 'scoot' };
+  const client = await connect(t, async (url, options) => {
+    assert.deepEqual(JSON.parse(options.body), choreo);
+    return Response.json({ batchID: 'choreo-1', status: 'pending' }, { status: 202 });
+  });
+  const tool = (await client.listTools()).tools.find(tool => tool.name === 'generate_motion');
+  assert.match(tool.description, /Prefer Swing Choreo .*scoot/);
+  assert.equal(unpack(await client.callTool({ name: tool.name, arguments: choreo })).batchID, 'choreo-1');
+});
+
 test('invalid arguments and unknown tools never reach the API', async t => {
   const client = await connect(t, async () => { assert.fail('Must not call API'); });
   for (const [name, args] of [
     ['generate_motion', {}],
+    ['generate_motion', { ...generation, requestedModel: 'scoot', loop: true }],
     ['generate_motion', { ...generation, requestedModel: 'invented' }],
     ['generate_motion', { ...generation, prompts: ['Wave.\nThen\u0000bow.'] }],
     ['generate_motion', { ...generation, exportSettings: { characterID: 'x' } }],
@@ -176,10 +188,24 @@ test('Comic 4 upload preparation, capture, and retrieval preserve every actor an
   assert.ok(calls.every(c => c.url.origin === 'https://external-mogen.api.getcartwheel.com'));
 });
 
-test('Comic 4 rejects unsupported models, invalid actor counts, hidden fields and static face overrides', async t => {
+test('video capture defaults to Physical and preserves explicit model choices', async t => {
+  const bodies = [];
+  const client = await connect(t, async (url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return Response.json({ batchID: 'physical-1' }, { status: 202 });
+  });
+  const { comicModel, ...implicit } = capture;
+  const physical = { ...capture, comicModel: 'comic-physical' };
+  const looping = { ...capture, loop: true };
+  for (const args of [implicit, physical, looping])
+    assert.equal(unpack(await client.callTool({ name: 'generate_motion_from_video', arguments: args })).batchID, 'physical-1');
+  assert.deepEqual(bodies, [physical, physical, looping]);
+});
+
+test('video capture rejects unsupported models, invalid actor counts, hidden fields and static face overrides', async t => {
   const client = await connect(t, async () => assert.fail('Invalid requests must not be sent'));
   const { comicModel, ...missingModel } = capture;
-  for (const arguments_ of [missingModel, { ...capture, comicModel: 'comic3' },
+  for (const arguments_ of [{ ...missingModel, loop: true }, { ...capture, comicModel: 'comic-physical', loop: true }, { ...capture, comicModel: 'comic3' },
     { ...capture, mediaIDs: [] }, { ...capture, mediaIDs: ['media-1', 'media-1'] },
     { ...capture, numPeople: 0 }, { ...capture, numPeople: 5 }, { ...capture, numPeople: 1.5 },
     { ...capture, createdByUser: 'someone-else' }, { ...capture, subscribers: ['person@example.com'] },
