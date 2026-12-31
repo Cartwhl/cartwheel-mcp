@@ -603,7 +603,7 @@
     "name": "get_motion",
     "method": "GET",
     "path": "/motion/{motionID}",
-    "description": "Retrieve primary motion status/downloads or apply one actor’s body to another accessible character. Providing characterID can start synchronous retarget processing. For multi-person Comic retargeting provide characterID and its zero-based bodyIndex. Use list_batch_motions for the complete ordered body, facial, identity and source-camera output arrays. After an uncertain processing outcome, inspect motion status; do not automatically retry retargeting.",
+    "description": "Retrieve primary motion status/downloads or apply one actor’s body to another accessible character. Providing characterID can start synchronous retarget processing. For MuJoCo joint coordinates use downloadType qpos with an explicit MJCF robot characterID; the .npz download is returned as qposURL when available. Robot solves can outlast the synchronous request. For multi-person Comic retargeting provide characterID and its zero-based bodyIndex. Use list_batch_motions for the complete ordered body, facial, identity and source-camera output arrays. After an uncertain processing outcome, inspect motion status; do not automatically retry retargeting.",
     "parameters": [
       {
         "name": "motionID",
@@ -640,12 +640,13 @@
         },
         "downloadType": {
           "type": "string",
-          "description": "Optional download format to return. Requires characterID. Defaults to bvh.\nUse cwms for MotionSync CWMS text. Use fbx only when the character asset is FBX.\nUse gltf for a GLB/GLTF download when the character asset is GLTF or GLB.\n",
+          "description": "Optional download format to return. Requires characterID. Defaults to bvh.\nUse cwms for MotionSync CWMS text. Use fbx only when the character asset is FBX.\nUse gltf for a GLB/GLTF download when the character asset is GLTF or GLB.\nUse qpos for a MuJoCo .npz download only when the character's fileExtension is mjcf.",
           "enum": [
             "bvh",
             "cwms",
             "fbx",
-            "gltf"
+            "gltf",
+            "qpos"
           ]
         },
         "fps": {
@@ -682,6 +683,23 @@
       ],
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": [
+              "downloadType"
+            ],
+            "properties": {
+              "downloadType": {
+                "const": "qpos"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "characterID"
+            ]
+          }
+        },
         {
           "if": {
             "required": [

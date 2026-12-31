@@ -74,6 +74,34 @@ test('canonical retarget classification, output safety and transport byte bounds
   assert.throws(() => toolRequest('get_motion', { motionID: 'm1', characterID: '../escape' }));
 });
 
+test('get_motion requests QPOS for an explicit character and projects only a safe QPOS link', async () => {
+  const args = { motionID: 'motion:1', characterID: 'robot:1', downloadType: 'qpos', bodyIndex: 1 };
+  assert.throws(() => toolRequest('get_motion', { motionID: args.motionID, downloadType: 'qpos' }), /Invalid tool arguments/);
+  const motion = { motionID: args.motionID, status: 'COMPLETED', bvhURL: 'https://assets.getcartwheel.com/source.bvh' };
+  const qposURL = 'https://cartwheel-mogen-resources-staging.s3.us-east-1.amazonaws.com/result.npz?X-Amz-Signature=synthetic';
+  let calls = 0;
+  const output = await executeTool('get_motion', args, { apiKey: 'SECRET', environment: 'staging',
+    requestJSON: async (target, init) => {
+      calls++;
+      const url = new URL(target);
+      assert.equal(url.origin, origins.staging);
+      assert.equal(url.pathname, '/motion/motion%3A1');
+      assert.deepEqual(Object.fromEntries(url.searchParams), { characterID: 'robot:1', downloadType: 'qpos', bodyIndex: '1' });
+      assert.equal(init.method, 'GET');
+      assert.equal(init.body, undefined);
+      return { ...motion, qposURL, qposS3Key: 'private/storage/key' };
+    } });
+  assert.equal(calls, 1);
+  assert.deepEqual(output, { ...motion, qposURL });
+  for (const unsafe of [null, 'not a URL', 'http://assets.getcartwheel.com/result.npz',
+    'https://assets.getcartwheel.com.evil.example/result.npz', 'https://user@assets.getcartwheel.com/result.npz',
+    'https://assets.getcartwheel.com:8443/result.npz']) {
+    assert.deepEqual(projectToolOutput('get_motion', { ...motion, qposURL: unsafe }), motion);
+  }
+  assert.throws(() => projectToolOutput('get_motion', { ...motion, qposURL: qposURL + '&key=SECRET' }, ['SECRET']),
+    /Credential reflection/);
+});
+
 test('executor accepts only explicit fixed origins, with credentials and audit supplied by the caller', async () => {
   for (const environment of ['staging', 'production']) {
     let calls = 0;

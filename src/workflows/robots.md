@@ -15,6 +15,8 @@ Do not hardcode robot IDs. Which robots are registered differs between environme
 
 ## Retarget and export
 
+For an existing motion, `get_motion` with `motionID`, the explicit MJCF `characterID`, and `downloadType: "qpos"` requests a direct retarget. The signed `.npz` link is `qposURL` when available. This call is synchronous and may time out on a robot solve; do not automatically retry or treat a plain motion-status read as confirmation that the robot output is ready.
+
 Put the robot on a scene object with `set_scene_character`, then `export_scene`, exactly as for a human character. The retarget is not a rotation copy: the motion is solved against the robot's MJCF model so the result respects its real joint limits and stays physically valid, which is why a robot export costs far more time than the same motion on a human rig.
 
 Choose the format deliberately:
