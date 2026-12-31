@@ -80,9 +80,9 @@ For a local terminal session, you can instead copy `.env.example` to `.env`, ent
 | Option | Use it for | Entry point |
 | --- | --- | --- |
 | **swing-edit** | Fresh text-to-motion, paths, poses and constrained editing. Used by the MHR game example. | `edit_motion`; read the `swing_edit_motion` prompt or `cartwheel://workflows/swing-edit`. |
-| Swing Choreo | Recommended for standalone text generation. | `generate_motion` with `requestedModel: "scoot"`. |
-| Swing Sketch | Looping, duration or CFG controls. | `generate_motion` with `requestedModel: "swing"`. |
-| Comic Physical | Default video capture with one to four performers and optional faces. | `generate_motion_from_video`. |
+| Swing Choreo | Standalone text generation, including interactions and 5–15 second scenes. | `generate_motion` with `requestedModel: "swing_choreo"` (legacy `"scoot"` still accepted). |
+| Swing Sketch | Looping or CFG controls. | `generate_motion` with `requestedModel: "swing"`. |
+| Comic Physical | Default video capture with one to four performers, optional faces and paired camera animation. | `generate_motion_from_video`. |
 | Comic 4 | Video capture with looping. | `generate_motion_from_video` with `comicModel: "comic4"`. |
 
 For swing-edit, ask:
@@ -109,7 +109,8 @@ Example `generate_motion` arguments:
 {
   "batchName": "My first MCP animation",
   "prompts": ["A person dancing a playful disco groove in place"],
-  "requestedModel": "scoot",
+  "requestedModel": "swing_choreo",
+  "swingChoreoProperties": { "duration": 10 },
   "exportSettings": {
     "characterID": "REPLACE_WITH_AN_ID_FROM_LIST_CHARACTERS",
     "exportType": "bvh",
@@ -121,7 +122,9 @@ Example `generate_motion` arguments:
 }
 ```
 
-For `list_batch_motions`, pass both `batchID` and `limit` (for example, `10`). Responses retain the API's pagination tokens and download URLs. Asset URLs can expire; retrieve the motion again for a fresh link.
+Swing Choreo's duration is a whole number of seconds from 5 to 15 and defaults to 8. For an interaction, put the entire cast and their actions into the same prompt, e.g. “One person offers a box; the other takes it with both hands.” Each prompt is a separate scene. Choreo infers one to four people from each prompt; the requested cast size is not guaranteed. Credits depend on the duration and inferred cast size.
+
+For `list_batch_motions`, pass both `batchID` and `limit` (for example, `10`). For Choreo, read each returned scene in `items[].variations`, and use its `outputs` and `actorIndex` to find available per-actor exports. Report missing actors or assets rather than assuming a primary BVH or preview shows the entire cast. The batch multi-performer viewer is for video capture, not a Choreo scene preview. Asset URLs can expire; retrieve the batch listing again for fresh links.
 
 ## Tools
 
@@ -181,9 +184,9 @@ frontend entry must be deployed before the tool is released to that environment.
 | Tool | What it does |
 | --- | --- |
 | `generate_motion` | Submit text prompts with model and export settings. **Consumes credits.** |
-| `create_media_upload` | Prepare signed upload slots for videos or character-reference images. The client uploads the bytes. |
+| `create_media_upload` | Prepare signed upload slots for videos, paired cameras or character-reference images. The client uploads the bytes. |
 | `get_media` | Retrieve reference-media metadata and a fresh download URL. |
-| `generate_motion_from_video` | Capture a video with Comic Physical or Comic 4, one to four actors, and optional faces. **Consumes credits.** |
+| `generate_motion_from_video` | Capture a video with Comic Physical or Comic 4, one to four actors, optional faces and optional paired camera animation. **Consumes credits.** |
 | `get_batch` | Check an asynchronous batch's status and progress. |
 | `list_batch_motions` | Get a batch's motions, BVH links, and previews. |
 | `get_motion` | Retrieve a motion and optional character/export parameters. |
@@ -300,6 +303,8 @@ create_media_upload → client PUTs video bytes → generate_motion_from_video
 ```
 
 Use an authorized video of at most 30 seconds and less than 250 MB. Use Comic Physical by default (select `comicModel: "comic4"` for the Comic 4 example or looping), set `numPeople` explicitly for a group, and enable `facialCapture` when needed. The [runnable upload helper and complete request example](examples/comic4/README.md) explain each step. The helper runs through your client's local execution tools; the MCP server has no filesystem access tool.
+
+To supply camera animation, register a separate `.fbx`, `.usda` or `.ma` camera file with `create_media_upload` and PUT its bytes to its own signed URL without an API key. After both uploads succeed, use `mediaIDs: ["media-video"]` and `cameraMediaByVideoMediaID: { "media-video": "media-camera" }` with the actual returned IDs. Only the video belongs in `mediaIDs`. This requires a client that can PUT the camera file or an already uploaded camera media ID; ChatGPT's hosted `import_video` only imports video attachments.
 
 Capture returns editable performance data, not a finished scene. Preserve actor indices and shared world placement. Retrieve all body and face outputs from `list_batch_motions`, including the source-camera FBX when available. The API's legacy `faceURLs[i].bvhURL` field points to an **MHR FBX**, not a BVH; a custom character needs a compatible rig or facial retargeting. Use `get_motion` with `characterID` and `bodyIndex` to retarget a particular actor's body. See the [Comic 4 workflow](src/workflows/comic4.md) for import checks and camera-reveal guidance.
 
