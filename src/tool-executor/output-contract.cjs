@@ -87,7 +87,7 @@ const outputSchemas = {
   list_batch_characters: object({ items: array(object({ ...characterFields, createdBy: string }, ['characterID'])), nextToken: nullableString }, ['items']),
   list_scenes: object({ scenes: array(scene), nextToken: string }, ['scenes']), get_scene: scene,
   set_scene_character: { type: 'object', oneOf: [scene, pendingSceneRetarget] }, apply_motion_edit: scene,
-  get_motion: object({ ...motionFields, motionID: string, sourceBvhURL: string, fbxURL: string, gltfURL: string }),
+  get_motion: object({ ...motionFields, motionID: string, sourceBvhURL: string, fbxURL: string, gltfURL: string, qposURL: string }),
   search_motions: object({ items: array(object({ motionID: string, title: string, short: string, tags: array(string),
     categoryAndSubcategories: array(string), mp4URL: string, gifURL: string })), total: number, pageSize: number,
     categoryInformation, hasMore: boolean, lastSort: array({ oneOf: [number, string] }) }, ['items']),
@@ -143,7 +143,7 @@ function projectToolOutput(name, value, secrets = []) {
       if (!Number.isFinite(result[field]) || result[field] < (field === 'variationID' ? 0 : Number.MIN_VALUE) ||
         (field === 'variationID' && !Number.isSafeInteger(result[field]))) delete result[field];
     }
-    for (const field of ['bvhURL', 'sourceBvhURL', 'studioPreviewURL', 'fbxURL', 'gltfURL', 'cwmsURL', 'cameraFbxURL', 'cameraJsonURL']) {
+    for (const field of ['bvhURL', 'sourceBvhURL', 'studioPreviewURL', 'fbxURL', 'gltfURL', 'qposURL', 'cwmsURL', 'cameraFbxURL', 'cameraJsonURL']) {
       if (!safeAsset(result[field])) delete result[field];
     }
     // Disambiguated Scoot batches can put a signed diagnostic video here, not a media ID.
