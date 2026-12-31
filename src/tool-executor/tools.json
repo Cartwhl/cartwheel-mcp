@@ -182,7 +182,7 @@
     "name": "generate_motion",
     "method": "POST",
     "path": "/motion/fromText",
-    "description": "Generate motion from text. Prefer Swing Choreo (scoot) by default. Use Swing Sketch (swing) when requested or for looping, duration or CFG controls. Consumes generation credits. Submit once and retain the returned batchID: acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve all pages of list_batch_motions, inspect individual successes and failures, and present the available results and requested previews. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
+    "description": "Generate motion from text. Prefer Swing Choreo (swing_choreo, legacy scoot) for standalone text generation, including interactions. Each prompt creates an independent scene; describe all performers and how they interact in one prompt. Choreo infers 1–4 people, not a guaranteed cast size. Use swingChoreoProperties.duration for a whole number of seconds from 5 to 15 (default 8). Use Swing Sketch (swing) when requested or for looping or CFG controls. Consumes generation credits. Submit once and retain the returned batchID: acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve all pages of list_batch_motions, inspect individual successes and failures, and present the available results and requested previews. For Choreo, report the delivered actors by scene and actor index; do not present a primary preview as the full cast. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -543,7 +543,7 @@
         },
         "loop": {
           "type": "boolean",
-          "description": "If true, the motion generation will be looped on a seamless repeat. Applied to all motions in a batch. Defaults to false.",
+          "description": "Seamless looping for Swing Sketch only, applied to all motions in the batch. Defaults to false.",
           "example": false
         },
         "prompts": {
@@ -551,7 +551,7 @@
           "items": {
             "type": "string"
           },
-          "description": "The prompts describing the desired motions",
+          "description": "One independent scene per prompt. For Swing Choreo, put all interacting performers in the same prompt; do not put one performer per entry.",
           "example": [
             "A person waving hello",
             "A person walking forward",
@@ -560,12 +560,28 @@
         },
         "requestedModel": {
           "type": "string",
-          "description": "Prefer scoot (Swing Choreo) unless the user requests swing (Swing Sketch) or needs Sketch controls.",
+          "description": "Prefer swing_choreo (Swing Choreo; scoot remains accepted) unless the user requests swing (Swing Sketch) or needs Sketch-specific controls.",
           "enum": [
+            "swing_choreo",
             "scoot",
             "swing"
           ],
-          "example": "scoot"
+          "example": "swing_choreo"
+        },
+        "swingChoreoProperties": {
+          "type": "object",
+          "description": "Duration control for Swing Choreo (swing_choreo or scoot) only.",
+          "properties": {
+            "duration": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 15,
+              "default": 8,
+              "description": "Scene duration in seconds, applied to each prompt. Duration and inferred cast size affect credit cost.",
+              "example": 10
+            }
+          },
+          "additionalProperties": false
         },
         "swingProperties": {
           "type": "object",
@@ -837,7 +853,7 @@
     "name": "list_batch_motions",
     "method": "GET",
     "path": "/motions/{batchID}",
-    "description": "Retrieves a paginated list of motion generations for a specific batch. After get_batch reaches a terminal status, retrieve every page to inspect individual successes and failures and present the available results and requested previews. If requested outputs are still pending, continue spaced status/output checks within client execution limits; never regenerate to obtain results. Returns motion generation records with presigned URLs for BVH files and preview videos. Comic 4 items include ordered per-person body, face, identity and export arrays plus the captured camera when available. Retrieve and present every captured performer using its original index; preserve null slots and report missing or failed outputs rather than discarding actors. get_motion does not replace this complete batch listing.",
+    "description": "Retrieves a paginated list of motion generations for a specific batch. After get_batch reaches a terminal status, retrieve every page to inspect individual successes and failures and present the available results and requested previews. If requested outputs are still pending, continue spaced status/output checks within client execution limits; never regenerate to obtain results. Returns motion generation records with presigned URLs for BVH files and preview videos. For Swing Choreo, read each item's variations and each scene's outputs by actorIndex when returned; do not count the top-level primary fields as another scene or assume the prompt's full cast was delivered. Comic Physical and Comic 4 items include ordered per-person body, face, identity and export arrays plus the output camera when available. Preserve original indices and null slots and report missing or failed outputs rather than discarding actors. get_motion does not replace this complete batch listing.",
     "parameters": [
       {
         "name": "batchID",
@@ -920,7 +936,7 @@
     "name": "create_media_upload",
     "method": "POST",
     "path": "/media/upload",
-    "description": "Prepare signed upload URLs for video or character-reference images. This creates media slots; it does not upload bytes. The client PUTs each selected file to its returned mediaUploadURL without an API key header, then calls generate_motion_from_video or generate_character_batch (or legacy prepare_character_generation). Images: png, jpg, jpeg, webp. Videos: at most 30 seconds and smaller than 250 MB. Keep signed URLs private.",
+    "description": "Prepare signed upload URLs for video, paired camera animation, or character-reference images. This creates media slots; it does not upload bytes. The client PUTs each selected file to its returned mediaUploadURL without an API key header. For paired capture, register separate video and camera files (camera extensions: fbx, usda, ma; omit duration and resolution for the camera) and use their returned IDs in generate_motion_from_video after both uploads succeed. For character generation, upload png, jpg, jpeg or webp before calling generate_character_batch (or legacy prepare_character_generation). Videos: at most 30 seconds and smaller than 250 MB. Keep signed URLs private.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -942,7 +958,10 @@
                   "png",
                   "jpg",
                   "jpeg",
-                  "webp"
+                  "webp",
+                  "fbx",
+                  "usda",
+                  "ma"
                 ]
               },
               "name": {
@@ -1014,7 +1033,7 @@
     "name": "generate_motion_from_video",
     "method": "POST",
     "path": "/motion/fromVideo",
-    "description": "Capture editable body, hand and optional face performance from uploaded videos using Comic Physical by default. Choose Comic 4 when requested or for looping. Supports 1–4 people per video. Requires uploaded media IDs and complete export settings. Consumes credits: submit once and retain the batchID. Acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve every page of list_batch_motions, inspect individual successes and failures, and present every captured performer's available results and requested previews using its original index. Preserve ordered exports, null slots, MHR face/body assets and camera. Use get_motion with characterID and bodyIndex for a particular actor's body retarget. Keep moveInPlace false to preserve interactions and shared world placement. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
+    "description": "Capture editable body, hand and optional face performance from uploaded videos using Comic Physical by default. Choose Comic 4 when requested or for looping. Supports 1–4 people per video. Both models support optional paired camera animation via cameraMediaByVideoMediaID, after the video and camera files have both been uploaded. Requires uploaded media IDs and complete export settings. Consumes credits: submit once and retain the batchID. Acceptance is an intermediate step, not completion of the user's generation request. Continue checking get_batch until terminal success or failure, spacing checks using estimatedSecondsWaitTime when available rather than a tight loop. Then retrieve every page of list_batch_motions, inspect individual successes and failures, and present every captured performer's available results and requested previews using its original index. Preserve ordered exports, null slots, MHR face/body assets and camera. Use get_motion with characterID and bodyIndex for a particular actor's body retarget. Keep moveInPlace false to preserve interactions and shared world placement. Never resubmit to check progress. If client execution limits require stopping while pending, explicitly say monitoring paused, retain the batchID and explain how to resume checking the existing batch; do not imply background monitoring.",
     "parameters": [],
     "inputSchema": {
       "type": "object",
@@ -1023,9 +1042,25 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
+          "description": "Uploaded motion source media IDs. Do not include camera media IDs here.",
           "items": {
             "type": "string",
             "minLength": 1
+          }
+        },
+        "cameraMediaByVideoMediaID": {
+          "type": "object",
+          "description": "Optional mapping from video media IDs in mediaIDs (not still images) to uploaded camera animation media IDs (fbx, usda or ma) accessible to the organization. Omit unpaired videos. Use IDs returned by create_media_upload or get_media, not file paths or URLs.",
+          "maxProperties": 100,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$"
+          },
+          "example": {
+            "media-video": "media-camera"
           }
         },
         "comicModel": {

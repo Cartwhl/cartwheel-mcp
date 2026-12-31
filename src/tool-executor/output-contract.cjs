@@ -149,6 +149,12 @@ function projectToolOutput(name, value, secrets = []) {
     // Disambiguated Scoot batches can put a signed diagnostic video here, not a media ID.
     const mediaID = result.sourceVideoMediaID;
     if (typeof mediaID !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(mediaID)) delete result.sourceVideoMediaID;
+    if (Array.isArray(result.outputs)) result.outputs = result.outputs.map(actor => {
+      // Choreo may emit an empty primary BVH while actor assets are incomplete.
+      if (actor?.bvhURL !== '') return actor;
+      const { bvhURL, ...remaining } = actor;
+      return remaining;
+    });
     if (!nested && Array.isArray(result.variations)) result.variations = result.variations.map(item => normalizeMotion(item, true));
     return result;
   };

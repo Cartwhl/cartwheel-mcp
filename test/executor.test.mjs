@@ -276,3 +276,13 @@ test('a diagnostic preview cannot masquerade as the source media ID on a batch m
       { jobID: 'capture-1', sourceVideoMediaID }], nextToken: input.nextToken,
   });
 });
+
+test('a missing Choreo BVH does not hide variation status or another actor’s export', () => {
+  const exportURL = 'https://assets.getcartwheel.com/second.fbx';
+  const outputs = [{ actorIndex: 0, bvhURL: '' }, { actorIndex: 1, exportURL }];
+  const scene = { variationID: 0, durationSeconds: 12, status: 'GENERATING', outputs };
+  const items = [{ ...scene, jobID: 'choreo-job', variations: [scene] }];
+  const [result] = projectToolOutput('list_batch_motions', { items }).items;
+  assert.deepEqual(result.variations, [{ ...scene, outputs: [{ actorIndex: 0 }, { actorIndex: 1, exportURL }] }]);
+  assert.deepEqual(result.outputs, result.variations[0].outputs);
+});

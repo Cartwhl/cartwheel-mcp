@@ -27,9 +27,16 @@ function toolRequest(name, args = {}) {
     args = { ...args, comicModel: args.comicModel ?? 'comic-physical' };
     if (args.comicModel === 'comic-physical' && args.loop)
       throw new ToolInputError('Comic Physical does not support looping. Use comic4 for loop=true.');
+    if (Object.keys(args.cameraMediaByVideoMediaID ?? {}).some(id => !args.mediaIDs.includes(id)))
+      throw new ToolInputError('Every cameraMediaByVideoMediaID key must be a video ID in mediaIDs.');
   }
-  if (name === 'generate_motion' && args.requestedModel === 'scoot' && args.loop)
-    throw new ToolInputError('Swing Choreo does not support looping. Use swing for loop=true.');
+  if (name === 'generate_motion') {
+    const isChoreo = ['swing_choreo', 'scoot'].includes(args.requestedModel);
+    if (isChoreo && args.loop)
+      throw new ToolInputError('Swing Choreo does not support looping. Use swing for loop=true.');
+    if (!isChoreo && args.swingChoreoProperties !== undefined)
+      throw new ToolInputError('Use swingProperties for Swing Sketch; swingChoreoProperties is only for Swing Choreo.');
+  }
   let path = tool.path;
   const parameters = tool.parameters ?? [];
   for (const param of parameters.filter(p => p.location === 'path')) {

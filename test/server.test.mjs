@@ -89,15 +89,20 @@ test('generation submits the API body once and returns its batch ID', async t =>
   assert.equal(count, 1);
 });
 
-test('text generation recommends Choreo and sends its existing API identifier', async t => {
-  const choreo = { ...generation, requestedModel: 'scoot' };
+test('text generation sends the Choreo duration and independent prompts without changing the legacy selector', async t => {
+  const legacy = { ...generation, requestedModel: 'scoot' };
+  const choreo = { ...generation, requestedModel: 'swing_choreo', swingChoreoProperties: { duration: 12 },
+    prompts: ['Two people shake hands while a third applauds', 'A person waves goodnight'] };
+  const bodies = [];
   const client = await connect(t, async (url, options) => {
-    assert.deepEqual(JSON.parse(options.body), choreo);
+    assert.equal(url.pathname, '/motion/fromText');
+    bodies.push(JSON.parse(options.body));
     return Response.json({ batchID: 'choreo-1', status: 'pending' }, { status: 202 });
   });
   const tool = (await client.listTools()).tools.find(tool => tool.name === 'generate_motion');
-  assert.match(tool.description, /Prefer Swing Choreo .*scoot/);
-  assert.equal(unpack(await client.callTool({ name: tool.name, arguments: choreo })).batchID, 'choreo-1');
+  for (const args of [legacy, choreo])
+    assert.equal(unpack(await client.callTool({ name: tool.name, arguments: args })).batchID, 'choreo-1');
+  assert.deepEqual(bodies, [legacy, choreo]);
 });
 
 test('invalid arguments and unknown tools never reach the API', async t => {
@@ -105,6 +110,11 @@ test('invalid arguments and unknown tools never reach the API', async t => {
   for (const [name, args] of [
     ['generate_motion', {}],
     ['generate_motion', { ...generation, requestedModel: 'scoot', loop: true }],
+    ['generate_motion', { ...generation, requestedModel: 'swing_choreo', loop: true }],
+    ...[4, 16, 5.5, '8'].map(duration => ['generate_motion',
+      { ...generation, requestedModel: 'swing_choreo', swingChoreoProperties: { duration } }]),
+    ['generate_motion', { ...generation, requestedModel: 'swing_choreo', numPeople: 2 }],
+    ['generate_motion', { ...generation, requestedModel: 'swing', swingChoreoProperties: { duration: 8 } }],
     ['generate_motion', { ...generation, requestedModel: 'invented' }],
     ['generate_motion', { ...generation, prompts: ['Wave.\nThen\u0000bow.'] }],
     ['generate_motion', { ...generation, exportSettings: { characterID: 'x' } }],
@@ -202,18 +212,44 @@ test('video capture defaults to Physical and preserves explicit model choices', 
   assert.deepEqual(bodies, [physical, physical, looping]);
 });
 
+test('paired camera files register as distinct media and pair by video ID for both capture models', async t => {
+  const cameraFiles = ['fbx', 'usda', 'ma'].map(extension => ({ extension, name: `camera.${extension}` }));
+  const registration = { media: [{ extension: 'mp4', name: 'duet.mp4', duration: 8 }, ...cameraFiles] };
+  const bodies = [];
+  const client = await connect(t, async (url, options) => {
+    const body = JSON.parse(options.body);
+    if (url.pathname === '/media/upload') {
+      assert.deepEqual(body, registration);
+      return Response.json({ mediaUploads: registration.media.map(file => ({ ...file, mediaID: `media-${file.extension}`,
+        mediaUploadURL: 'https://cartwheel-mogen-resources.s3.amazonaws.com/upload?X-Amz-Signature=fixture' })) });
+    }
+    assert.equal(url.pathname, '/motion/fromVideo');
+    bodies.push(body);
+    return Response.json({ batchID: 'paired-1' }, { status: 202 });
+  });
+  const { mediaUploads: [video, camera] } = unpack(await client.callTool({ name: 'create_media_upload', arguments: registration }));
+  const paired = { mediaIDs: [video.mediaID, 'media-unpaired'], exportSettings: capture.exportSettings,
+    cameraMediaByVideoMediaID: { [video.mediaID]: camera.mediaID } };
+  for (const args of [paired, { ...paired, comicModel: 'comic4', loop: true }])
+    assert.equal(unpack(await client.callTool({ name: 'generate_motion_from_video', arguments: args })).batchID, 'paired-1');
+  assert.deepEqual(bodies, [{ ...paired, comicModel: 'comic-physical' }, { ...paired, comicModel: 'comic4', loop: true }]);
+});
+
 test('video capture rejects unsupported models, invalid actor counts, hidden fields and static face overrides', async t => {
   const client = await connect(t, async () => assert.fail('Invalid requests must not be sent'));
   const { comicModel, ...missingModel } = capture;
   for (const arguments_ of [{ ...missingModel, loop: true }, { ...capture, comicModel: 'comic-physical', loop: true }, { ...capture, comicModel: 'comic3' },
     { ...capture, mediaIDs: [] }, { ...capture, mediaIDs: ['media-1', 'media-1'] },
     { ...capture, numPeople: 0 }, { ...capture, numPeople: 5 }, { ...capture, numPeople: 1.5 },
+    ...[null, ['media-camera'], { 'media-not-in-batch': 'media-camera' }, { 'media-1': '' },
+      { 'media-1': 'https://other.example/camera.fbx' }].map(cameraMediaByVideoMediaID => ({ ...capture, cameraMediaByVideoMediaID })),
     { ...capture, createdByUser: 'someone-else' }, { ...capture, subscribers: ['person@example.com'] },
     { ...capture, callbackURL: 'https://example.com' },
     { ...capture, exportSettings: { ...capture.exportSettings, faceExpression: 'smile' } },
     { ...capture, exportSettings: { ...capture.exportSettings, frameStepSize: 0 } },
   ]) assert.equal((await client.callTool({ name: 'generate_motion_from_video', arguments: arguments_ })).isError, true);
-  for (const media of [[], [{ name: 'x', extension: 'exe' }], [{ name: 'x', extension: 'mp4', duration: 31 }],
+  for (const media of [[], [{ name: 'x', extension: 'exe' }], [{ name: 'x', extension: 'usd' }],
+    [{ name: 'x', extension: 'mp4', duration: 31 }],
     [{ name: 'x', extension: 'mp4', s3Key: 'other-project' }]]) {
     assert.equal((await client.callTool({ name: 'create_media_upload', arguments: { media } })).isError, true);
   }
